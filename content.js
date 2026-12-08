@@ -259,7 +259,7 @@ li[cslt_tweet_info]:has(.cslt_tweetdata_copy) {
 
 //新クライアント向け情報抽出スクリプト
 const new_tweet_info_script = document.createElement('script');
-new_tweet_info_script.src = chrome.runtime.getURL("cslt_tweet_ctrl_relay.js");
+new_tweet_info_script.src = chrome.runtime.getURL("tweet_analyzer_relay.js");
 document.head.appendChild(new_tweet_info_script);
 
 //従来の情報抽出スクリプト

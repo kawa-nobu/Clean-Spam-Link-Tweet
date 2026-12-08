@@ -1,11 +1,8 @@
-/* 新クライアント向け投稿情報抽出 
-非ログイン状態のクライアントを調査するしか私に出来る手がなかった...
-調査と憶測で頑張って書いてみたが、これでログイン後に動くかわからない...
-*/
+/* 投稿・ユーザー情報抽出(新クライアント向け React Relay対応) */
 
 (function () {
   //新しいクライアント上で動作させているかを検出する
-  const isNewClient = !!window.__TSR_ROUTER__ || !document.getElementById('react-root');
+  const isNewClient = Object.keys(document.querySelector('html').dataset).some(key => ['appEnv', 'appVersion'].includes(key));
   if (!isNewClient) {
     console.log("Use old client");
     return;
@@ -20,16 +17,16 @@
   //Relay Environmentキャッシュ
   let _env = null;
 
-  //各種ツイートキープレフィックス
+  //ツイートのliに付いているkeyのプレフィックス
+  //1つのliに複数ツイートがある場合(会話など)はattachTweetInfo側で1件ずつ処理する
   const TWEET_KEY_PREFIXES = [
     "tweet-",
     "promoted-tweet-",
-    "profile-conversation-",
     "conversationthread-",
     "tweetdetailrelatedtweets-",
   ];
 
-  //ReactFiber取得
+  //ReactFiberを取得する
   function getFiber(element) {
     const key = Object.keys(element).find((k) => k.startsWith("__reactFiber$"));
     return key ? element[key] : null;
@@ -37,21 +34,22 @@
 
   //Fiberの中からRelay Environmentを取得する
   function findRelayEnv(obj, depth = 0, visited = new WeakSet()) {
-    // 捜索の深さ6超えか、循環参照なら取得を打ち切る
+    //深さ6超え、または循環参照なら打ち切る
     if (!obj || typeof obj !== "object" || depth > 6 || visited.has(obj))
       return null;
 
     visited.add(obj);
 
+    //getStoreとlookupを持っていればRelay Environmentとして返す
     if (typeof obj.getStore === "function" && typeof obj.lookup === "function")
       return obj;
 
     for (const key of Object.keys(obj)) {
       try {
-        //子プロパティを再帰で探索する
+        //子プロパティを再帰で探す
         const found = findRelayEnv(obj[key], depth + 1, visited);
         if (found) return found;
-      } catch {}
+      } catch { }
     }
     return null;
   }
@@ -61,7 +59,7 @@
     //キャッシュ済みならそのまま返す
     if (_env) return _env;
 
-    //Fiberを探る対象を指定
+    //Fiberを探る対象の要素
     const rootTargets = [
       document.querySelector("main"),
       document.getElementById("react-root"),
@@ -71,11 +69,11 @@
     for (const target of rootTargets) {
       if (!target) continue;
 
-      // DOM要素からFiberを取得
+      //DOM要素からFiberを取得
       let fiberNode = getFiber(target);
 
       while (fiberNode) {
-        //Fiberの props/state/インスタンスの中を探す
+        //props/state/インスタンスの中を探す
         for (const propsSource of [
           fiberNode.memoizedProps,
           fiberNode.memoizedState,
@@ -83,7 +81,7 @@
         ]) {
           const found = findRelayEnv(propsSource);
 
-          //見つかったらキャッシュ上で返す
+          //見つかったらキャッシュして返す
           if (found) {
             _env = found;
             return found;
@@ -94,18 +92,19 @@
         fiberNode = fiberNode.return;
       }
     }
-    //見つからなかった場合
+    //見つからなければnullを返す
     return null;
   }
 
   /* React Relay クエリ参照 */
 
-  //refのIDを使って、Relayストアからレコードを取得する
+  //refのIDでRelayストアからレコードを探す
+  //参照は{__ref: ID}の形で入っている
   function get(src, ref) {
-    //refが存在しない場合はそのまま返す
+    //refが無ければそのまま返す
     if (!ref) return ref;
 
-    //__refが存在している場合はストアからレコードを取得する
+    //__refがあればストアから探す
     if (ref.__ref) {
       const resolved = src.get(ref.__ref);
 
@@ -114,16 +113,16 @@
       return null;
     }
 
-    //クエリ参照でなければそのまま返す
+    //参照でなければそのまま返す
     return ref;
   }
 
-  //複数のrefのIDを使って、ストアからレコードを取得する
+  //複数の参照({__refs: [...]})をまとめて探す
   function getRefs(src, field) {
-    //fieldが無い、または__refs配列を持っていなければ空配列
+    //fieldが無いか、__refsが配列でなければ空配列を返す
     if (!field || !Array.isArray(field.__refs)) return [];
 
-    //各IDの参照先をストアから引いて、存在するものだけ返す
+    //存在するものだけ返す
     const results = [];
     for (const id of field.__refs) {
       const record = src.get(id);
@@ -142,14 +141,26 @@
 
   /* 便利関数 */
 
-  //Unix時間からUTC文字列に変換に変換する
+  //Unix時間(ミリ秒)をUTC文字列に変換する
   function msToUTC(ms) {
     if (!ms) return null;
 
     return new Date(ms).toUTCString();
   }
 
-  //画像情報が含まれたオブジェクトからURLを取得
+  //Relay内部のキー(__id、__typename、$r:など)を除いたオブジェクトを作る
+  function plainRecord(record) {
+    if (!record || typeof record !== "object") return record;
+
+    const plain = {};
+    for (const key of Object.keys(record)) {
+      if (key.startsWith("__") || key.startsWith("$r:")) continue;
+      plain[key] = record[key];
+    }
+    return plain;
+  }
+
+  //画像URLを取得(レコードによってキー名が違う)
   function getImgUrl(image) {
     if (!image) {
       return null;
@@ -168,7 +179,7 @@
 
   /* センシティブ情報レコード取得 */
 
-  // 添付メディアの閲覧注意警告の有無からセンシティブ判定する
+  //添付メディアの閲覧注意警告の有無からセンシティブ判定する
   function isSensitive(src, rec) {
     const medias = getRefs(src, rec.media_entities2);
     for (let i = 0; i < medias.length; i++) {
@@ -182,7 +193,7 @@
       }
       if (!warning) continue;
 
-      // いずれかの警告フラグが立っていればセンシティブ
+      //どれかの警告フラグが立っていればセンシティブとする
       if (warning.adult_content) return true;
       if (warning.graphic_violence) return true;
       if (warning.other) return true;
@@ -201,19 +212,19 @@
     const legacy = get(src, card.legacy);
     if (!legacy) return { tw_card_obj: null, tw_card_unified_obj: null };
 
-    //binding_valuesの配列をオブジェクトに変換
+    //binding_valuesをkey: valueのオブジェクトにする
     const bindings = {};
     const bindingList = getRefs(src, legacy.binding_values);
     for (let i = 0; i < bindingList.length; i++) {
       const binding = bindingList[i];
 
-      // valueレコード取得
+      //valueレコードを取得する
       let value = get(src, binding.value);
       if (!value) {
         value = binding.value;
       }
 
-      //キーまたは値が無ければスキップ
+      //キーか値が無ければスキップ
       if (!value) continue;
       if (!binding.key) continue;
 
@@ -225,7 +236,7 @@
         }
         bindings[binding.key] = imageValue;
       } else {
-        //画像以外でさらにvalue周りを取得
+        //画像以外はstring_value、boolean_valueの順に見る
         if (value.string_value !== undefined && value.string_value !== null) {
           bindings[binding.key] = value.string_value;
         } else if (
@@ -239,7 +250,7 @@
       }
     }
 
-    // TwitterCrad周りの情報を取得
+    //TwitterCard周りの情報を取得
     let tw_card_obj = null;
     if (bindings) {
       tw_card_obj = {
@@ -249,11 +260,11 @@
       };
     }
 
-    // unified_card周りの情報を取得
+    //unified_card周りの情報を取得
     let tw_card_unified_obj = null;
     if (bindings.unified_card) {
       const unifiedCardValue = bindings.unified_card;
-      //文字列ならJSONパースする。オブジェクトならそのまま
+      //文字列ならJSONパース、オブジェクトならそのまま
       if (typeof unifiedCardValue === "string") {
         try {
           tw_card_unified_obj = JSON.parse(unifiedCardValue);
@@ -273,6 +284,7 @@
 
   /* 動画情報を抽出 */
 
+  //動画・GIFの情報を取得(無ければnull)
   function buildVideoInfo(src, mediaEntities) {
     const mediaList = getRefs(src, mediaEntities);
     if (mediaList.length === 0) return null;
@@ -288,7 +300,7 @@
       let type = media.type;
 
       if (type === "video" && videoInfo) {
-        //動画の投稿元ユーザー情報レコードを取得
+        //動画の投稿元ユーザー情報を取得する
         let sourceUser = null;
         const additionalMediaInfo = get(src, media.additional_media_info);
         if (additionalMediaInfo) {
@@ -305,7 +317,7 @@
             sourceUserRecord = get(src, sourceUserResults.result);
           }
 
-          //ユーザー情報もレコードを取得してまとめる
+          //ユーザー情報のレコードも取得してまとめる
           if (sourceUserRecord) {
             const sourceUserCore = get(src, sourceUserRecord.core);
             const sourceUserBio = get(src, sourceUserRecord.profile_bio);
@@ -323,7 +335,7 @@
                 all_tweet_count: null,
                 is_blue:
                   sourceUserVerification &&
-                  sourceUserVerification.is_blue_verified
+                    sourceUserVerification.is_blue_verified
                     ? true
                     : false,
                 location: sourceUserLocation
@@ -338,14 +350,14 @@
         //解像度情報などを取得
         const variants = getRefs(src, videoInfo.variants);
 
-        // 最高画質を採用
+        //最後の要素を採用する
         const bestVariant =
           variants.length > 0 ? variants[variants.length - 1] : null;
 
         result.push({
           type: "video",
           duration_ms: videoInfo.duration_millis,
-          video_raw: bestVariant,
+          video_raw: plainRecord(bestVariant),
           video_source_user_info: sourceUser,
         });
       } else if (type === "animated_gif") {
@@ -354,13 +366,14 @@
         if (videoInfo) {
           gifVariants = getRefs(src, videoInfo.variants);
         }
+        //最後の要素を採用する(動画と同じ並びのはず)
         const bestGifVariant =
           gifVariants.length > 0 ? gifVariants[gifVariants.length - 1] : null;
 
         result.push({
           type: "animated_gif",
           duration_ms: null,
-          video_raw: bestGifVariant,
+          video_raw: plainRecord(bestGifVariant),
           video_source_user_info: null,
         });
       }
@@ -374,6 +387,7 @@
 
   /* ユーザー情報周りのオブジェクト取得 */
 
+  //Userレコードと、CSLT用のユーザー情報を取得
   function extractUser(src, rec, userRef) {
     //ユーザー情報全体のレコードを取得
     const resolvedUserRef = get(src, userRef);
@@ -388,7 +402,7 @@
       userRecord = get(src, userResults.result);
     }
 
-    //ユーザーが見つからない場合
+    //ユーザーが見つからなければnullで返す
     if (!userRecord) return { user: null, userData: null };
 
     /* 各サブフィールドのレコードを取得 */
@@ -414,6 +428,9 @@
     //鍵アカウント情報
     const privacy = get(src, userRecord.privacy);
 
+    //ログインユーザーとの関係(フォローやブロック状態など)
+    const perspectives = get(src, userRecord.relationship_perspectives);
+
     //アイコン画像URLを取得
     const avatarRef = get(src, userRecord.avatar);
     const profileImageUrl = getImgUrl(avatarRef);
@@ -422,18 +439,20 @@
     const bannerRef = get(src, userRecord.banner);
     const profileBannerUrl = getImgUrl(bannerRef);
 
-    //取得した情報をCSLTで扱えるユーザーオブジェクトにまとめる
+    //CSLTで扱えるユーザーオブジェクトにまとめる
     const userData = {
-      name: core ? core.name : null,
-      description: bio ? bio.description : null,
+      //ストアには画面ごとに必要な項目しか入っていないので、無い項目はnullにする
+      name: core && core.name !== undefined ? core.name : null,
+      description: bio && bio.description !== undefined ? bio.description : null,
       user_id: userRecord.rest_id,
-      scr_name: core ? core.screen_name : null,
+      scr_name: core && core.screen_name !== undefined ? core.screen_name : null,
       all_tweet_count:
         tweetCounts && tweetCounts.tweets !== undefined
           ? tweetCounts.tweets
           : null,
       is_blue: verification && verification.is_blue_verified ? true : false,
-      location: location ? location.location : null,
+      location:
+        location && location.location !== undefined ? location.location : null,
       account_create_date: core ? msToUTC(core.created_at_ms) : null,
       possibly_sensitive:
         userRecord.possibly_sensitive !== undefined
@@ -450,11 +469,18 @@
           : null,
       profile_image_url_https: profileImageUrl,
       profile_banner_url: profileBannerUrl,
-      // 現時点で取得不能(将来ストアから取れるようになったら実装する)
-      blocked_by: null,
-      // ログイン時のみ値が入るはず...
+      //ブロック状態(blocked_byが無ければnull)
+      blocked_by:
+        perspectives && perspectives.blocked_by !== undefined
+          ? perspectives.blocked_by
+          : null,
+      //フォロー中か(is_followingが無ければrelationship_perspectives.followingを使う)
       following:
-        userRecord.is_following !== undefined ? userRecord.is_following : null,
+        userRecord.is_following !== undefined
+          ? userRecord.is_following
+          : perspectives && perspectives.following !== undefined
+            ? perspectives.following
+            : null,
     };
 
     return {
@@ -465,6 +491,8 @@
 
   /* 報告用JSON生成 */
 
+  //投稿の報告用JSONを組み立てる
+  //%cslt_random_uuid%は報告時にCSLT側で置き換える
   function buildReportJson(
     rec,
     userId,
@@ -473,7 +501,6 @@
     isMedia,
     isPromoted,
   ) {
-    //投稿の報告用
     const requestedVariant = {
       client_app_id: "3033300",
       client_location: "tweet:conversation_descendants:tweet",
@@ -486,6 +513,7 @@
       source: "reporttweet",
     };
 
+    //requested_variantは文字列にして入れる
     const payload = {
       input_flow_data: {
         requested_variant: JSON.stringify(requestedVariant),
@@ -501,8 +529,13 @@
     return JSON.stringify(payload);
   }
 
+  //コミュニティ画面のツイートの報告用パラメータを組み立てる(JSONではなくクエリ文字列)
+  function buildCommunityReportParam(rec, userId) {
+    return `client_location=community:ranked:suggest_community_tweet&client_referer=${location.pathname}&client_app_id=3033300&source=reporttweet&report_flow_id=%cslt_random_uuid%&reported_user_id=${userId}&reported_tweet_id=${rec.rest_id}&initiated_in_app=1&lang=ja`;
+  }
+
+  //ユーザーの報告用JSONを組み立てる
   function buildUserReportJson(userId, screenName) {
-    //ユーザーの報告用
     const requestedVariant = {
       client_app_id: "3033300",
       client_location: "profile:header:",
@@ -530,6 +563,7 @@
 
   /* 投稿情報取得 */
 
+  //Tweetレコードを旧クライアントの形式に変換
   function toLegacyFormat(src, rec) {
     if (!rec) return null;
 
@@ -545,15 +579,14 @@
     const userData = extracted.userData;
 
     //本文テキスト取得
-    //長文ツイート(note_tweet)があればそちらを優先
-    let text = details.full_text; //デフォルトは通常のfull_text
+    //長文ツイート(note_tweet)があればそちらを使う
+    let text = details.full_text;
     const note = get(src, rec.note_tweet);
     if (note) {
       const noteResults = get(src, note.note_tweet_results);
       if (noteResults && noteResults.result) {
         const noteData = get(src, noteResults.result);
         if (noteData && noteData.text) {
-          // 長文があればそちらを使う
           text = noteData.text;
         }
       }
@@ -568,14 +601,13 @@
     //引用の情報を取得
     let quoted_obj = null;
     if (rec.quoted_tweet_results) {
-      // 引用の情報を取得する
       const quotedTweetResults = get(src, rec.quoted_tweet_results);
       let quotedResult = null;
       if (quotedTweetResults) {
         quotedResult = get(src, quotedTweetResults.result);
       }
 
-      //引用の可視情報を取得
+      //可視性の制限付きなら、tweetフィールドの中の本体を使う
       let quotedTweet = quotedResult;
       if (
         quotedResult &&
@@ -584,7 +616,7 @@
         quotedTweet = get(src, quotedResult.tweet);
       }
 
-      //引用情報を従来の形式に変換
+      //引用も同じ関数で変換する
       if (quotedTweet && quotedTweet.__typename === "Tweet") {
         const quotedInfo = toLegacyFormat(src, quotedTweet);
         if (quotedInfo) {
@@ -605,10 +637,35 @@
     //メディア添付があるか
     const isMedia = getRefs(src, rec.media_entities2).length > 0;
 
-    //広告の投稿を検出する
+    //ツイートの言語
+    const legacy = get(src, rec.legacy);
+
+    //返信先のユーザー情報
+    let inReplyUserData = null;
+    if (rec.reply_to_user_results) {
+      const replyUser = extractUser(src, rec, {
+        user_results: rec.reply_to_user_results,
+      }).userData;
+      if (replyUser) {
+        inReplyUserData = {
+          name: replyUser.name,
+          user_id: replyUser.user_id,
+          scr_name: replyUser.scr_name,
+          all_tweet_count: replyUser.all_tweet_count,
+          is_blue: replyUser.is_blue,
+          location: replyUser.location,
+          account_create_date: replyUser.account_create_date,
+        };
+      }
+    }
+
+    //広告判定(promoted_metadataと、promoted-tweet-のkeyから集めたIDで判定)
     const isPromoted = promotedSet.has(rec.rest_id);
 
-    // ツイートへのパーマリンクパス
+    //コミュニティ画面判定
+    const isCommunityPage = location.pathname.startsWith("/i/communities/");
+
+    //ツイートへのパーマリンク
     let permalink = null;
     if (userData) {
       permalink = `/${userData.scr_name}/status/${rec.rest_id}`;
@@ -619,23 +676,27 @@
     const reportScreenName =
       userData && userData.scr_name ? userData.scr_name : "";
 
-    //コミュニティノート等の情報
+    //コミュニティノートなどの情報
     let contentDisclosure = get(src, rec.content_disclosure);
     if (!contentDisclosure) {
       contentDisclosure = null;
     }
 
     return {
+      //今開いているツイート詳細のツイート自身か
       is_root_tweet: permalink === location.pathname,
-      mentions: getRefs(src, rec.mention_entities),
+
+      //メンションの一覧
+      mentions: getRefs(src, rec.mention_entities).map((mention) => ({
+        ...plainRecord(mention),
+        name: null,
+      })),
       text: text,
       tweet_id: rec.rest_id,
-      //現時点で取得不能(将来ストアから取れるようになったら取得できるようにする)
-      tweet_client: null,
+      tweet_client: null, //ツイート元のクライアント情報は取得不能になったのでnull
       is_reply: rec.reply_to_results ? true : false,
       is_user_data_only: false,
-      //現時点で取得不能(同上)
-      tweet_lang: null,
+      tweet_lang: legacy && legacy.lang ? legacy.lang : null,
       is_promoted: isPromoted,
       grok_share_attachment: rec.grok_share_attachment
         ? rec.grok_share_attachment
@@ -644,59 +705,49 @@
       //メディアの警告フラグから判定する
       possibly_sensitive: isSensitive(src, rec),
       user_data: userData,
+      in_reply_user_data: inReplyUserData,
       tweet_video_info: buildVideoInfo(src, rec.media_entities2),
-      report_json: buildReportJson(
-        rec,
-        reportUserId,
-        reportScreenName,
-        permalink,
-        isMedia,
-        isPromoted,
-      ),
+      //コミュニティ画面では旧クライアントと同じくreport_jsonの代わりにreport_paramを使う
+      report_json: isCommunityPage
+        ? null
+        : buildReportJson(
+          rec,
+          reportUserId,
+          reportScreenName,
+          permalink,
+          isMedia,
+          isPromoted,
+        ),
+      ...(isCommunityPage && {
+        report_param: buildCommunityReportParam(rec, reportUserId),
+      }),
       user_report_json: buildUserReportJson(reportUserId, reportScreenName),
       quoted_obj: quoted_obj,
       tw_card_obj: cardInfo.tw_card_obj,
       tw_card_unified_obj: cardInfo.tw_card_unified_obj,
-      attached_urls: urls.length > 0 ? urls : null,
+      //本文中のURLの一覧(Relay内部のキーは除く)
+      attached_urls: urls.length > 0 ? urls.map(plainRecord) : null,
     };
   }
 
-  /* ユーザー情報単体を取得(フォロー・フォロワー欄等で使用) */
+  /* ユーザー情報単体を取得(フォロー・フォロワー欄、通知、ユーザーページのヘッダーで使用) */
+  //Userレコードからユーザー情報だけのオブジェクトを作る
   function toUserOnlyFormat(src, userRec) {
     if (!userRec) return null;
 
-    //ユーザー情報と認証済情報を取得
-    const core = get(src, userRec.core);
-    const verification = get(src, userRec.verification);
+    const userData = extractUser(src, null, {
+      user_results: { result: userRec },
+    }).userData;
+    if (!userData) return null;
 
-    //ユーザーID
-    let userId = userRec.rest_id;
-    if (!userId) {
-      userId = "";
-    }
-
-    //スクリーンネーム
-    let screenName = "";
-    if (core && core.screen_name) {
-      screenName = core.screen_name;
-    }
-
-    //認証付き情報
-    let isBlue = false;
-    if (verification && verification.is_blue_verified) {
-      isBlue = true;
-    }
+    //ユーザーID・スクリーンネームが取れなければ空文字にする
+    const userId = userData.user_id ? userData.user_id : "";
+    const screenName = userData.scr_name ? userData.scr_name : "";
 
     return {
       is_reply: false,
       is_user_data_only: true,
-      user_data: {
-        name: core ? core.name : null,
-        user_id: userId,
-        scr_name: screenName,
-        all_tweet_count: null,
-        is_blue: isBlue,
-      },
+      user_data: userData,
       report_json: null,
       user_report_json: buildUserReportJson(userId, screenName),
     };
@@ -705,12 +756,18 @@
   /* プロモーションの投稿のIDを収集する */
   const promotedSet = new Set();
 
-  //promoted_metadataを持つレコードからプロモツイートのIDを収集する
+  //ツイート再探索の負荷軽減用のキャッシュ
+  const _scopedTweetResults = new Map();
+
+  //見つからなかったツイートとその時刻を記録しておく
+  const _lookupMissAt = new Map();
+
+  //promoted_metadataを持つレコードからプロモツイートのIDを集める
   function collectPromotedIds() {
     if (!_env) return;
     const src = getSource();
 
-    //ストア内の全レコードIDを列挙
+    //ストア内の全レコードIDを取得する
     let ids;
     if (src.getRecordIDs) {
       ids = src.getRecordIDs();
@@ -723,41 +780,73 @@
       if (!rec) continue;
       if (!rec.promoted_metadata) continue;
 
-      //promoted_metadataを持つレコードからツイートIDを辿って収集する
+      //promoted_metadataを持つレコードからツイートIDを辿る
       const tweetResults = get(src, rec.tweet_results);
       if (!tweetResults) continue;
 
       const tweetRecord = get(src, tweetResults.result);
-      if (tweetRecord && tweetRecord.rest_id) {
-        promotedSet.add(tweetRecord.rest_id);
+      //TweetResultsのrest_idを優先する
+      const restId = tweetResults.rest_id ?? tweetRecord?.rest_id;
+      if (restId) {
+        promotedSet.add(restId);
       }
     }
   }
 
-  //ツイートIDからストアのレコードを直接引いて従来形式の情報オブジェクトを返す
+  //ツイートIDからストアのレコードを探して、旧形式の情報オブジェクトを返す
   function lookupTweet(tweetId) {
     if (!_env) return null;
+
+    //直近1秒以内に見つからなかったツイートは探し直さない
+    const missedAt = _lookupMissAt.get(tweetId);
+    if (missedAt && Date.now() - missedAt < 1000) return null;
 
     try {
       const src = getSource();
 
-      //TweetResultsからツイートレコードを引く
-      const tweetResults = src.get("TweetResults:" + tweetId);
-      if (!tweetResults) return null;
+      //TweetResultsからツイートレコードを探す
+      let tweetResults = src.get("TweetResults:" + tweetId);
+      if (!tweetResults) {
+        //見つからなければ「〜:TweetResults:ID」の形のIDを探す
+        let scopedId = _scopedTweetResults.get(tweetId);
 
-      const rec = get(src, tweetResults.result);
+        //キャッシュしたIDがストアから消えていたら探し直す
+        if (scopedId && !src.get(scopedId)) {
+          _scopedTweetResults.delete(tweetId);
+          scopedId = null;
+        }
+        if (!scopedId) {
+          scopedId = src
+            .getRecordIDs()
+            .find((recordId) => recordId.endsWith(":TweetResults:" + tweetId));
+          if (scopedId) _scopedTweetResults.set(tweetId, scopedId);
+        }
+        tweetResults = scopedId ? src.get(scopedId) : null;
+      }
+      if (!tweetResults) {
+        _lookupMissAt.set(tweetId, Date.now());
+        return null;
+      }
+
+      let rec = get(src, tweetResults.result);
+
+      //可視性の制限がかかったツイート(TweetWithVisibilityResults)は中の本体を使う
+      if (rec && rec.__typename === "TweetWithVisibilityResults") {
+        rec = get(src, rec.tweet);
+      }
       if (!rec) return null;
       if (rec.__typename !== "Tweet") return null;
 
       return toLegacyFormat(src, rec);
     } catch (e) {
-      //取得失敗時は無視
+      //取得失敗は無視する
     }
     return null;
   }
 
-  /* DOMからでしか取れない情報を取得 */
-  //ツイートのDOMにあるFiberからツイートIDを探す
+  /* DOMからしか取れない情報を取得 */
+
+  //liのkeyからツイートIDを取り出す
   function getTweetId(element) {
     const fiber = getFiber(element);
     if (!fiber) return null;
@@ -768,153 +857,299 @@
     const prefix = TWEET_KEY_PREFIXES.find((p) => key.startsWith(p));
     if (!prefix) return null;
 
-    return key.slice(prefix.length);
+    return key.slice(prefix.length).match(/^\d+/)?.[0] ?? null;
   }
 
   /* ログインユーザー情報を取得 */
-  // undefined=未解決, null=解決したが取得できず
+  //undefinedは未解決、nullは取得できなかった
   let _myScreenName;
   let _myUserId;
 
   function resolveLoginIdentity() {
     //解決済みなら何もしない
-    if (_myScreenName !== undefined) return;
+    if (_myUserId) return;
 
-    _myScreenName = null;
-    _myUserId = null;
-
-    /* 
-    予備実装。
-    非ログイン状態でしか調査できていないため、ここの辺りは動かないと思われる...
-    TODO:本格的に展開された後に調査して実装する
-    */
-    //初期化スクリプトからscreen_nameを取得
+    //client:rootのviewer_v2からログインユーザーを取得する
     try {
-      //このセレクタは従来のもののため、新しいものでは確実に動かないと思われる
-      const script = document.querySelector(
-        'script[type="text/javascript"][charset="utf-8"][nonce]',
-      );
-      if (script) {
-        const match = script.textContent.match(/"screen_name":"(.*?)"/);
-        if (match) {
-          _myScreenName = match[1];
-        }
+      const src = getSource();
+      const root = src.get("client:root");
+      const viewerKey = root
+        ? Object.keys(root).find(
+          (key) =>
+            key.startsWith("viewer_v2(") && key.includes("UserSelfViewOnly"),
+        )
+        : null;
+      const viewer = viewerKey ? get(src, root[viewerKey]) : null;
+      const userResults = viewer ? get(src, viewer.user_results) : null;
+      const userRecord = userResults ? get(src, userResults.result) : null;
+      if (userRecord) {
+        _myUserId = userRecord.rest_id ?? null;
+        const core = get(src, userRecord.core);
+        _myScreenName = core && core.screen_name ? core.screen_name : null;
       }
     } catch (e) {
-      //取得失敗は無視
+      //取得失敗は無視する
     }
+    if (_myUserId) return;
 
-    //cookieからユーザーIDを取得（screen_nameが取れなかった場合の代替手段）
+    //ストアから取れなかった場合は、cookieからユーザーIDだけ取得する
     try {
       const cookieMatch = document.cookie.match(/twid=u%3D(\d+)/);
       if (cookieMatch) {
         _myUserId = cookieMatch[1];
       }
     } catch (e) {
-      // 取得失敗は無視
+      //取得失敗は無視する
     }
   }
 
   //自分のツイートか判定する
   function isOwnTweet(userData) {
     resolveLoginIdentity();
-    // screen_name で一致判定
+    //screen_nameが一致するかで判定する
     if (_myScreenName && userData && userData.scr_name === _myScreenName) {
       return true;
     }
-    // user_id で一致判定（screen_nameが取れなかった場合用）
+    //screen_nameが取れなかった場合はuser_idで判定する
     if (_myUserId && userData && userData.user_id === _myUserId) {
       return true;
     }
     return false;
   }
 
-  // 投稿などのデータをJSON文字列で属性に埋め込む
-  function attachTweetInfo(element, info) {
+  //投稿などのデータをJSON文字列で属性に埋め込む
+  function attachTweetInfoJson(element, info) {
     element.setAttribute("cslt_tweet_info", JSON.stringify(info));
 
-    // フォロー中フラグ
+    //フォロー中フラグ
     if (info.user_data && info.user_data.following) {
       element.setAttribute("cslt_tweet_info_following_flag", "true");
     }
-    // 自分のツイートフラグ
+    //自分のツイートフラグ
     if (isOwnTweet(info.user_data)) {
       element.setAttribute("cslt_tweet_info_mytweet_flag", "true");
     }
-    // Blueバッジフラグ
+    //Blueバッジフラグ
     if (info.user_data && info.user_data.is_blue) {
       element.setAttribute("cslt_tweet_info_isblue_flag", "true");
     }
   }
 
-  //表示されているツイートから各種情報を取得して各DOM属性に情報を埋め込む
+  //表示されているツイートの情報をDOM属性に埋め込む
   function processArticles() {
     if (!_env) return;
 
-    //プロモツイートIDを収集
+    //プロモツイートのIDを集める
     collectPromotedIds();
 
-    //レンダリングされた未処理の投稿をまとめて取得する
+    //まだ埋め込んでいない投稿をまとめて取得する
     const tweets = document.querySelectorAll(
-      "main div ul li:not([cslt_tweet_info])",
+      "main div ul li:not([cslt_tweet_info]):not([cslt_tweet_info_unsupported])",
     );
     for (let i = 0; i < tweets.length; i++) {
       const tweet = tweets[i];
 
-      const tweetId = getTweetId(tweet);
-      if (!tweetId) continue;
+      const key = getFiber(tweet)?.memoizedProps?.children?.key;
+      if (typeof key !== "string") continue;
 
-      const info = lookupTweet(tweetId);
-      if (info) {
-        attachTweetInfo(tweet, info);
+      //ツイートの場合
+      const tweetId = getTweetId(tweet);
+      if (tweetId) {
+        attachTweetInfo(tweet, tweetId, key.startsWith("promoted-tweet-"));
+        continue;
+      }
+
+      //keyではツイートと判別できないが、ツイートの要素を持つもの
+      //ユーザー一覧・通知はツイートへのリンク(role="link")を持つことがあるので除く
+      if (!/^(notification|user|entry)-/.test(key) && getTweetBlocks(tweet).length > 0) {
+        attachTweetInfo(tweet, null, false);
+        continue;
+      }
+
+      //ツイート以外のエントリ(ユーザー一覧、通知)の場合
+      const entryInfo = lookupEntryInfo(key);
+      if (entryInfo) {
+        attachTweetInfoJson(tweet, entryInfo);
+
+        //ユーザーの一覧を持つ通知には印を付ける
+        if (entryInfo.user_data_array) {
+          tweet.setAttribute("cslt_notifications_page_element", "");
+        }
+      } else if (entryInfo === false) {
+        //対応していないエントリには印を付けて、次から飛ばす
+        tweet.setAttribute("cslt_tweet_info_unsupported", "");
       }
     }
 
     /* ユーザーページの処理 */
-    //未処理のヘッダーを探す
-    const userHeader = document.querySelector(
-      'div[itemprop="mainEntity"]:not([cslt_user_page_info_element])',
+    attachUserPageInfo();
+  }
+
+  /* ツイートの情報の埋め込み */
+
+  //liの中のツイートごとの要素を集める
+  function getTweetBlocks(li) {
+    return [...li.querySelectorAll('div[role="link"][data-href]')].filter(
+      (block) =>
+        /\/status\/\d+/.test(block.getAttribute("data-href")) &&
+        //引用など、別のツイートの中に入っているものは除く
+        !block.parentElement.closest('div[role="link"][data-href]'),
     );
-    if (!userHeader) return;
-    if (!_env) return;
+  }
 
-    // URLからスクリーンネームを取得
-    const screenName = location.pathname.split("/")[1];
-    if (!screenName) return;
+  //ツイートの情報を作ってDOM属性に埋め込む
+  function attachTweetInfo(li, keyTweetId, isPromotedEntry) {
+    const blocks = getTweetBlocks(li);
+    const idOf = (block) =>
+      block.getAttribute("data-href").match(/\/status\/(\d+)/)?.[1];
 
-    const src = getSource();
-    let ids;
-    if (src.getRecordIDs) {
-      ids = src.getRecordIDs();
-    } else {
-      ids = [];
+    //ツイートが1件ならliに埋め込む
+    if (blocks.length <= 1) {
+      const tweetId = (blocks[0] && idOf(blocks[0])) || keyTweetId;
+      if (!tweetId) return;
+
+      //promoted-tweet-のkeyは、ストアの状態に関係なく広告扱い
+      if (isPromotedEntry) promotedSet.add(tweetId);
+
+      const info = lookupTweet(tweetId);
+      if (info) attachTweetInfoJson(li, info);
+      return;
     }
 
-    // 該当ユーザーを検索する
-    for (let i = 0; i < ids.length; i++) {
-      const rec = src.get(ids[i]);
-      if (!rec) continue;
-      if (rec.__typename !== "User") continue;
+    //会話などで複数ある場合は、未処理の要素に1件ずつ埋め込む
+    for (const block of blocks) {
+      if (block.hasAttribute("cslt_tweet_info")) continue;
 
-      const core = get(src, rec.core);
-      if (!core) continue;
+      const tweetId = idOf(block);
+      if (!tweetId) continue;
+      if (isPromotedEntry) promotedSet.add(tweetId);
 
-      // スクリーンネームが一致するUserレコードがあった場合
-      if (core.screen_name !== screenName) continue;
+      const info = lookupTweet(tweetId);
+      if (info) attachTweetInfoJson(block, info);
+    }
+  }
 
-      const formatted = toUserOnlyFormat(src, rec);
-      if (formatted) {
-        // ユーザー情報を属性に埋め込む
-        userHeader.setAttribute(
-          "cslt_tweet_info",
-          JSON.stringify({ user_data_array: [formatted] }),
-        );
-        userHeader.setAttribute("cslt_user_page_user_scr_name", screenName);
+  /* ツイート以外のエントリの情報取得 */
 
-        // 処理済みフラグ
-        userHeader.setAttribute("cslt_user_page_info_element", "");
+  //エントリのkeyとストアのレコードIDの対応表
+  const _entryIndex = new Map();
+  let _entryIndexBuiltAt = 0;
+
+  //エントリのkeyからTimelineTimelineEntryのレコードを探す
+  function findEntryRecord(src, key) {
+    let recordId = _entryIndex.get(key);
+
+    //見つからなければ一覧を作り直す(1秒に1回まで)
+    if (!recordId && Date.now() - _entryIndexBuiltAt > 1000) {
+      _entryIndexBuiltAt = Date.now();
+      for (const id of src.getRecordIDs()) {
+        //IDの末尾がエントリのkeyになっている
+        const matched = id.match(/TimelineTimelineEntry:.*:\d+:([^:]+)$/);
+        if (matched) _entryIndex.set(matched[1], id);
       }
-      break;
+      recordId = _entryIndex.get(key);
+    }
+    return recordId ? src.get(recordId) : null;
+  }
+
+  //エントリのkeyからユーザー一覧・通知の情報を作る
+  //まだストアに無ければnull(後で再試行)、対応していない種類ならfalseを返す
+  function lookupEntryInfo(key) {
+    if (!_env) return null;
+
+    try {
+      const src = getSource();
+
+      const entry = findEntryRecord(src, key);
+      if (!entry) return null;
+
+      const item = get(src, entry.content);
+      const content = item ? get(src, item.content) : null;
+      if (!content) return false;
+
+      //ユーザー一覧(フォロー・フォロワー・ユーザー検索・リツイートしたユーザーなど)
+      if (content.__typename === "TimelineUser") {
+        const userResults = get(src, content.user_results);
+        const userRecord = userResults ? get(src, userResults.result) : null;
+        return userRecord ? toUserOnlyFormat(src, userRecord) : null;
+      }
+
+      //通知(いいね・リツイートなど、ユーザーの一覧を持つ通知)
+      if (content.__typename === "TimelineNotification") {
+        const template = get(src, content.template);
+        const fromUsers = template ? getRefs(src, template.from_users) : [];
+
+        const userDataArray = [];
+        for (const fromUser of fromUsers) {
+          const userResults = get(src, fromUser.id_results);
+          const userRecord = userResults ? get(src, userResults.result) : null;
+          const formatted = userRecord ? toUserOnlyFormat(src, userRecord) : null;
+          if (formatted) userDataArray.push(formatted);
+        }
+        if (userDataArray.length === 0) return false;
+
+        return { user_data_array: userDataArray };
+      }
+
+      return false;
+    } catch (e) {
+      //取得失敗は無視する
+    }
+    return null;
+  }
+
+  /* ユーザーページのヘッダー */
+
+  //ユーザーページのヘッダーにユーザー情報を埋め込む
+  function attachUserPageInfo() {
+    const segments = location.pathname.split("/").filter(Boolean);
+    const screenName = segments[0];
+    if (!screenName) return;
+
+    //ツイート詳細画面では何もしない
+    if (segments[1] === "status") return;
+
+    //ツイート内以外のh1の2つ上をヘッダーとして扱う
+    const heading = [...document.querySelectorAll("main h1")].find(
+      (element) => !element.closest("ul, article"),
+    );
+    const header = heading?.parentElement?.parentElement;
+    if (!header) return;
+
+    //同じユーザーで処理済みなら何もしない
+    if (header.getAttribute("cslt_user_page_user_scr_name") === screenName) return;
+
+    try {
+      const src = getSource();
+      const root = src.get("client:root");
+      if (!root) return;
+
+      //client:rootのuser_result_by_screen_nameからユーザーを探す
+      const suffix = 'screen_name:"' + screenName.toLowerCase() + '")';
+      const rootKey = Object.keys(root).find(
+        (key) =>
+          key.startsWith("user_result_by_screen_name(") &&
+          key.includes('"UserProfileHeader"') &&
+          key.toLowerCase().endsWith(suffix),
+      );
+      if (!rootKey) return;
+
+      const userResults = get(src, root[rootKey]);
+      const userRecord = userResults ? get(src, userResults.result) : null;
+      const formatted = userRecord ? toUserOnlyFormat(src, userRecord) : null;
+      if (!formatted) return;
+
+      //ユーザー情報を属性に埋め込む
+      header.setAttribute(
+        "cslt_tweet_info",
+        JSON.stringify({ user_data_array: [formatted] }),
+      );
+      header.setAttribute("cslt_user_page_user_scr_name", screenName);
+
+      //処理済みフラグ
+      header.setAttribute("cslt_user_page_info_element", "");
+    } catch (e) {
+      //取得失敗は無視する
     }
   }
 
@@ -922,18 +1157,21 @@
   let _processScheduled = false;
   let _ready = false;
   let _retries = 0;
+  let _lastBootAt = 0;
 
   //起動
   function boot() {
-    // Relay Environmentを探す
+    //Relay Environmentを探す
     const env = getRelayEnv();
     if (!env) {
       return false;
     }
 
     _ready = true;
+    //準備できたことをhtmlの属性で知らせる
+    document.documentElement.setAttribute("cslt_relay_adapter", "ready");
 
-    //起動時点で既にストアにあるプロモツイートIDを収集
+    //起動時点でストアにあるプロモツイートのIDを集める
     collectPromotedIds();
 
     processArticles();
@@ -947,32 +1185,38 @@
     _retries++;
     //見つかったら終了
     if (boot()) return;
-    //40回リトライしても見つからなければ諦める
+    //40回(約20秒)で見つからなければ警告して、以降は画面の変化時に探し直す
     if (_retries > 40) {
       console.warn("CSLT Relay Adapter: Relay Environment not found");
       return;
     }
 
-    //まだ見つからなければ次のリトライを予約
+    //次のリトライを予約
     setTimeout(tryBoot, 500);
   }
   setTimeout(tryBoot, 500);
 
   const mutationObserver = new MutationObserver(function () {
-    // Relay Environmentがまだ見つかっていなければ何もしない
-    if (!_ready) return;
+    //Relay Environmentがまだ見つかっていなければ、1秒に1回まで探し直す
+    if (!_ready) {
+      if (Date.now() - _lastBootAt >= 1000) {
+        _lastBootAt = Date.now();
+        boot();
+      }
+      return;
+    }
 
-    // 既に次フレームでの実行が予約済みならスキップ
+    //次フレームで実行予定ならスキップする
     if (_processScheduled) return;
     _processScheduled = true;
 
-    //1フレームにつき最大1回だけ抽出を行う
+    //抽出は1フレームに1回まで
     requestAnimationFrame(function () {
       _processScheduled = false;
       processArticles();
     });
   });
-  // ターゲットのDOM変更を監視
+  //DOMの変更を監視
   mutationObserver.observe(document.documentElement, {
     childList: true,
     subtree: true,
@@ -986,6 +1230,7 @@
     class CsltCompatibleModeUserMessage extends HTMLElement {
       constructor() {
         super();
+        //閉じるボタンで消されたかどうか
         this.alive = true;
         const shadow = this.attachShadow({ mode: "closed" });
 
@@ -1012,13 +1257,13 @@
         text.innerHTML = `
     [CSLT開発者からのメッセージ]
     <br/>
-    Xの大規模な仕様変更に伴い、 対策用の仮実装モードで動作しています。
+    Xの大規模な仕様変更に伴い、対策用の仮実装モードで動作しています。
     <br/>
     一部機能が正常に動作しない場合があります。
     <br/>
     現在復旧作業を進めておりますので、今しばらくお待ちください。
     <br/>
-    <a href="https://github.com/kawa-nobu/Clean-Spam-Link-Tweet/wiki/%E5%A4%A7%E8%A6%8F%E6%A8%A1%E3%81%AA%E4%BB%95%E6%A7%98%E5%A4%89%E6%9B%B4%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6" target="_blank" rel="noopener noreferrer">詳細はこちら<a/>
+    <a href="https://github.com/kawa-nobu/Clean-Spam-Link-Tweet/wiki/%E5%A4%A7%E8%A6%8F%E6%A8%A1%E3%81%AA%E4%BB%95%E6%A7%98%E5%A4%89%E6%9B%B4%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6" target="_blank" rel="noopener noreferrer">詳細はこちら</a>
     （閉じると次回以降表示されません）`;
 
         const btn = document.createElement("button");
@@ -1033,6 +1278,7 @@
         shadow.append(style, text, btn);
       }
 
+      //閉じるボタン以外で消された場合(Xの再描画など)は付け直す
       disconnectedCallback() {
         if (!this.alive) return;
         setTimeout(() => document.body.prepend(this), 0);
