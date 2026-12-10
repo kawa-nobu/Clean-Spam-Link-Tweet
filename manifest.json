@@ -12,7 +12,7 @@
   },
   "web_accessible_resources": [{
     "resources": [
-      "cslt_tweet_ctrl_relay.js",
+      "tweet_analyzer_relay.js",
       "cslt_tweet_ctrl.js",
       "filter.json",
       "imp_filter.json",
