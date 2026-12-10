@@ -967,8 +967,11 @@
       }
 
       //ツイート以外のエントリ(ユーザー一覧、通知)の場合
-      const entryInfo = lookupEntryInfo(key);
-      if (entryInfo) {
+      const entryInfo = lookupEntryInfo(tweet);
+      if (entryInfo === "tweet") {
+        //通知欄の返信・メンション・引用は、keyが通知でも中身はツイート
+        attachTweetInfo(tweet, null, false);
+      } else if (entryInfo) {
         attachTweetInfoJson(tweet, entryInfo);
 
         //ユーザーの一覧を持つ通知には印を付ける
@@ -1031,41 +1034,33 @@
 
   /* ツイート以外のエントリの情報取得 */
 
-  //エントリのkeyとストアのレコードIDの対応表
-  const _entryIndex = new Map();
-  let _entryIndexBuiltAt = 0;
-
-  //エントリのkeyからTimelineTimelineEntryのレコードを探す
-  function findEntryRecord(src, key) {
-    let recordId = _entryIndex.get(key);
-
-    //見つからなければ一覧を作り直す(1秒に1回まで)
-    if (!recordId && Date.now() - _entryIndexBuiltAt > 1000) {
-      _entryIndexBuiltAt = Date.now();
-      for (const id of src.getRecordIDs()) {
-        //IDの末尾がエントリのkeyになっている
-        const matched = id.match(/TimelineTimelineEntry:.*:\d+:([^:]+)$/);
-        if (matched) _entryIndex.set(matched[1], id);
-      }
-      recordId = _entryIndex.get(key);
+  //liの中のコンポーネントが受け取っているエントリのレコードを取り出す
+  function findEntryRecord(src, element) {
+    let fiber = getFiber(element);
+    for (let depth = 0; fiber && depth < 15; depth++) {
+      const recordId = fiber.memoizedProps?.entry?.__id;
+      if (recordId) return src.get(recordId);
+      fiber = fiber.child;
     }
-    return recordId ? src.get(recordId) : null;
+    return null;
   }
 
-  //エントリのkeyからユーザー一覧・通知の情報を作る
-  //まだストアに無ければnull(後で再試行)、対応していない種類ならfalseを返す
-  function lookupEntryInfo(key) {
+  //エントリのliからユーザー一覧・通知の情報を作る
+  function lookupEntryInfo(element) {
     if (!_env) return null;
 
     try {
       const src = getSource();
 
-      const entry = findEntryRecord(src, key);
+      const entry = findEntryRecord(src, element);
       if (!entry) return null;
 
       const item = get(src, entry.content);
       const content = item ? get(src, item.content) : null;
       if (!content) return false;
+
+      //ツイート(通知欄の返信など)
+      if (content.__typename === "TimelineTweet") return "tweet";
 
       //ユーザー一覧(フォロー・フォロワー・ユーザー検索・リツイートしたユーザーなど)
       if (content.__typename === "TimelineUser") {
@@ -1100,6 +1095,9 @@
 
   /* ユーザーページのヘッダー */
 
+  //情報を埋め込んだヘッダー(探し直さずに消せるように保持しておく)
+  let _userPageHeader = null;
+
   //ユーザーページのヘッダーにユーザー情報を埋め込む
   function attachUserPageInfo() {
     const segments = location.pathname.split("/").filter(Boolean);
@@ -1114,6 +1112,14 @@
       (element) => !element.closest("ul, article"),
     );
     const header = heading?.parentElement?.parentElement;
+
+    //画面遷移時などで要素が使い回されると別のユーザーの情報が残るので、現在のヘッダー以外からは消す
+    if (_userPageHeader && _userPageHeader !== header) {
+      _userPageHeader.removeAttribute("cslt_tweet_info");
+      _userPageHeader.removeAttribute("cslt_user_page_user_scr_name");
+      _userPageHeader.removeAttribute("cslt_user_page_info_element");
+      _userPageHeader = null;
+    }
     if (!header) return;
 
     //同じユーザーで処理済みなら何もしない
@@ -1148,6 +1154,7 @@
 
       //処理済みフラグ
       header.setAttribute("cslt_user_page_info_element", "");
+      _userPageHeader = header;
     } catch (e) {
       //取得失敗は無視する
     }
