@@ -302,49 +302,37 @@
       if (type === "video" && videoInfo) {
         //動画の投稿元ユーザー情報を取得する
         let sourceUser = null;
-        const additionalMediaInfo = get(src, media.additional_media_info);
-        if (additionalMediaInfo) {
-          //動画の作成元情報レコードを取得
-          const sourceUserRef = get(src, additionalMediaInfo.source_user);
-          let sourceUserResults = null;
-          if (sourceUserRef) {
-            sourceUserResults = get(src, sourceUserRef.user_results);
-          }
+        //動画の作成元ユーザー情報レコードを取得
+        const sourceUserResults = get(src, media.source_user_results);
+        const sourceUserRecord = sourceUserResults ? get(src, sourceUserResults.result) : null;
 
-          //作成元ユーザー情報レコードを取得
-          let sourceUserRecord = null;
-          if (sourceUserResults) {
-            sourceUserRecord = get(src, sourceUserResults.result);
-          }
-
-          //ユーザー情報のレコードも取得してまとめる
-          if (sourceUserRecord) {
-            const sourceUserCore = get(src, sourceUserRecord.core);
-            const sourceUserBio = get(src, sourceUserRecord.profile_bio);
-            const sourceUserVerification = get(
-              src,
-              sourceUserRecord.verification,
-            );
-            const sourceUserLocation = get(src, sourceUserRecord.location);
-            sourceUser = {
-              user_data: {
-                name: sourceUserCore ? sourceUserCore.name : null,
-                description: sourceUserBio ? sourceUserBio.description : null,
-                user_id: sourceUserRecord.rest_id,
-                scr_name: sourceUserCore ? sourceUserCore.screen_name : null,
-                all_tweet_count: null,
-                is_blue:
-                  sourceUserVerification &&
-                    sourceUserVerification.is_blue_verified
-                    ? true
-                    : false,
-                location: sourceUserLocation
-                  ? sourceUserLocation.location
-                  : null,
-                account_create_date: null,
-              },
-            };
-          }
+        //ユーザー情報のレコードも取得してまとめる
+        if (sourceUserRecord) {
+          const sourceUserCore = get(src, sourceUserRecord.core);
+          const sourceUserBio = get(src, sourceUserRecord.profile_bio);
+          const sourceUserVerification = get(
+            src,
+            sourceUserRecord.verification,
+          );
+          const sourceUserLocation = get(src, sourceUserRecord.location);
+          sourceUser = {
+            user_data: {
+              name: sourceUserCore ? sourceUserCore.name : null,
+              description: sourceUserBio ? sourceUserBio.description : null,
+              user_id: sourceUserRecord.rest_id,
+              scr_name: sourceUserCore ? sourceUserCore.screen_name : null,
+              all_tweet_count: null,
+              is_blue:
+                sourceUserVerification &&
+                  sourceUserVerification.is_blue_verified
+                  ? true
+                  : false,
+              location: sourceUserLocation
+                ? sourceUserLocation.location
+                : null,
+              account_create_date: null,
+            },
+          };
         }
 
         //解像度情報などを取得
@@ -624,7 +612,7 @@
             text: quotedInfo.text,
             mentions: quotedInfo.mentions,
             possibly_sensitive: quotedInfo.possibly_sensitive,
-            possibly_sensitive_editable: false,
+            possibly_sensitive_editable: quotedInfo.possibly_sensitive_editable,
             quoted_urls: quotedInfo.attached_urls,
             tweet_lang: quotedInfo.tweet_lang,
             content_disclosure: quotedInfo.content_disclosure,
@@ -639,6 +627,9 @@
 
     //ツイートの言語
     const legacy = get(src, rec.legacy);
+
+    //投稿本体のセンシティブ指定(項目が無い投稿はnull)
+    const sensitiveFlag = typeof legacy?.possibly_sensitive === "boolean" ? legacy.possibly_sensitive : null;
 
     //返信先のユーザー情報
     let inReplyUserData = null;
@@ -676,10 +667,15 @@
     const reportScreenName =
       userData && userData.scr_name ? userData.scr_name : "";
 
-    //コミュニティノートなどの情報
-    let contentDisclosure = get(src, rec.content_disclosure);
-    if (!contentDisclosure) {
-      contentDisclosure = null;
+    //開示情報(AI生成・有料プロモーション)
+    //下の階層はRelay参照なので取り出しておく
+    let contentDisclosure = null;
+    const disclosureRecord = get(src, rec.content_disclosure);
+    if (disclosureRecord) {
+      contentDisclosure = {
+        ai_generated_disclosure: plainRecord(get(src, disclosureRecord.ai_generated_disclosure)),
+        advertising_disclosure: plainRecord(get(src, disclosureRecord.advertising_disclosure)),
+      };
     }
 
     return {
@@ -702,8 +698,10 @@
         ? rec.grok_share_attachment
         : null,
       content_disclosure: contentDisclosure,
-      //メディアの警告フラグから判定する
-      possibly_sensitive: isSensitive(src, rec),
+      //投稿本体の指定を使い、無い場合はメディアの警告フラグから判定する
+      possibly_sensitive: sensitiveFlag ?? isSensitive(src, rec),
+      //新クライアントには編集可否の項目が見当たらないので、センシティブ指定の項目がある投稿を編集可とする
+      possibly_sensitive_editable: sensitiveFlag !== null,
       user_data: userData,
       in_reply_user_data: inReplyUserData,
       tweet_video_info: buildVideoInfo(src, rec.media_entities2),
