@@ -57,18 +57,18 @@ function report_ids_temp(id, mode) {
         case "block_mute":
             //ブロック済ユーザーIDを保存
             block_mute_user_ids.push(id);
-            block_mute_user_ids_regex = new RegExp(block_mute_user_ids.join('|'), 'g');
+            block_mute_user_ids_regex = new RegExp(block_mute_user_ids.join('|'));
             return true;
         case "report":
             //報告完了後のIDを保存
             report_tweet_status_ids.push(id);
-            report_tweet_status_ids_regex = new RegExp(report_tweet_status_ids.join('|'), 'g');
+            report_tweet_status_ids_regex = new RegExp(report_tweet_status_ids.join('|'));
             return true;
         case "fail_report":
             //報告完了IDを保存
             if (fail_report_tweet_status_ids.includes(id) != true) {
                 fail_report_tweet_status_ids.push(id);
-                fail_report_tweet_status_ids_regex = new RegExp(fail_report_tweet_status_ids.join('|'), 'g');
+                fail_report_tweet_status_ids_regex = new RegExp(fail_report_tweet_status_ids.join('|'));
                 return true;
             } else {
                 return false;
@@ -76,19 +76,19 @@ function report_ids_temp(id, mode) {
         case "fail_report_delete":
             //報告完了IDを削除
             fail_report_tweet_status_ids.filter(function (imp) { return imp != id });
-            fail_report_tweet_status_ids_regex = new RegExp(fail_report_tweet_status_ids.join('|'), 'g');
+            fail_report_tweet_status_ids_regex = new RegExp(fail_report_tweet_status_ids.join('|'));
             return true;
         case "fail_block_mute":
             if (fail_block_mute_user_ids.includes(id) != true) {
                 fail_block_mute_user_ids.push(id);
-                fail_block_mute_user_ids_regex = new RegExp(fail_block_mute_user_ids.join('|'), 'g');
+                fail_block_mute_user_ids_regex = new RegExp(fail_block_mute_user_ids.join('|'));
                 return true;
             } else {
                 return false;
             }
         case "fail_block_mute_delete":
             fail_block_mute_user_ids.filter(function (imp) { return imp != id });
-            fail_block_mute_user_ids_regex = new RegExp(fail_block_mute_user_ids.join('|'), 'g');
+            fail_block_mute_user_ids_regex = new RegExp(fail_block_mute_user_ids.join('|'));
             return true;
         default:
             return false;
@@ -556,7 +556,7 @@ function main(filter_url, imp_filter_url) {
                     reg_exp = reg_exp.replaceAll(disable_short_url_regexp, "cslt_disable_url");
                 }
                 if (cslp_settings.look_profile_spam_block == true) {
-                    look_profile_spam_regexp = new RegExp(json[1].look_profile_site_spam_regex, 'g');
+                    look_profile_spam_regexp = new RegExp(json[1].look_profile_site_spam_regex);
                 }
                 if (cslp_settings.reprint_manga_spam_block == true) {
                     reprint_manga_spam_regexp = new RegExp(json[1].spam_manga_text_regex);
@@ -610,7 +610,7 @@ function main(filter_url, imp_filter_url) {
                     } else {
                         arabic_regexp_str = `[${hide_text_unicode}]`;
                     }
-                    arabic_regexp = new RegExp(arabic_regexp_str, 'g');
+                    arabic_regexp = new RegExp(arabic_regexp_str);
                 }
                 block_regexp = new RegExp(reg_exp);
                 advanced_regexp = json[1].hit_url_adv_filter;
