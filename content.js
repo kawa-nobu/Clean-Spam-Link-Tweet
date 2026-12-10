@@ -190,6 +190,7 @@ document.head.insertAdjacentHTML("beforeend", `
 .cslt_block_mute_io_btn_wrap{
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
     justify-content: center;
 }
 .cslt_userlist_data_input{
@@ -497,6 +498,45 @@ function main(filter_url, imp_filter_url) {
                     //新クライアントの場合
                     target_elem = document.body;
                     is_new_client = true;
+                    //返信ツリー向けCSS(新クライアントは1つのliに複数の投稿が入るため、投稿ごとのdivを扱う)
+                    document.head.insertAdjacentHTML("beforeend", `
+                    <style>
+                        div[data-href][cslt_tweet_info]:has(> .cslt_tweetdata_copy) {
+                            position: relative;
+                        }
+                        div[data-href] > .cslt_tweetdata_copy {
+                            inset: 0;
+                        }
+                        li div[data-href][cslt_hide_flag="true"],
+                        li div[data-href][cslt_temp_hide_flag="complete"] {
+                            display: none;
+                        }
+                        /* 中の投稿が全部非表示になっても高さ0にしないようにする */
+                        li > div:has(> div[data-href][cslt_tweet_info]) {
+                            min-height: 1px;
+                        }
+                        /* フォロー一覧の報告ボタンはユーザーアイコンの下に置く */
+                        li a[cslt_report_follow_btn] {
+                            position: absolute;
+                            margin: 48px 0 0 20px;
+                            transform: translateX(-50%);
+                        }
+                        /* 通知の報告ボタンは対応するユーザーアイコンと位置を揃えて、人数が多い場合は折り返す */
+                        li[cslt_notifications_page_element] .cslt_report_icon_notification_wrap {
+                            flex-wrap: wrap;
+                            column-gap: 8px;
+                            row-gap: 4px;
+                            margin: 4px 0 0 48px;
+                        }
+                        li[cslt_notifications_page_element] .cslt_report_icon_notification_wrap .cslt_report_icon {
+                            margin: 0 6px;
+                        }
+                        /* プロフィール上部の報告ボタンを「もっと見る」ボタンと高さを合わせる */
+                        .cslt_report_user_page {
+                            margin-bottom: 0;
+                        }
+                    </style>
+                    `);
                 }
                 //Write Latest Version
                 cslp_settings.filter_update = json[0].developer_update;
@@ -609,6 +649,16 @@ function main(filter_url, imp_filter_url) {
                         }
                     </style>
                 `);
+                    //新クライアントのフォロー一覧でアイコン下のボタンが次の行にはみ出さない高さを確保する
+                    if (is_new_client) {
+                        document.head.insertAdjacentHTML("beforeend", `
+                        <style>
+                            li div:has(> a[cslt_report_follow_btn]) {
+                                min-height: ${48 + Number(cslt_report_icon_size)}px;
+                            }
+                        </style>
+                    `);
+                    }
                 }
                 //インプ稼ぎフィルタ読み込み
                 if (cslp_settings.imp_user_block == true) {
@@ -689,9 +739,13 @@ function main(filter_url, imp_filter_url) {
                     });
                 }
                 /* ページ検出関連関数 */
+                //タイムラインのタブ要素セレクタ取得
+                function get_timeline_tab_selector() {
+                    return is_new_client ? 'main [role="tablist"] [role="tab"]' : 'div[data-testid="ScrollSnap-List"] div[role="tab"]';
+                }
                 //タイムライン検出用
                 function is_timeline_follow() {
-                    const tl_tab_elem = document.querySelectorAll('div[data-testid="ScrollSnap-List"] div[role="tab"]');
+                    const tl_tab_elem = document.querySelectorAll(get_timeline_tab_selector());
                     if (tl_tab_elem[1]?.getAttribute('aria-selected') != undefined) {
                         if (window.location.pathname.match("\/home")?.length == 1 && tl_tab_elem[1]?.getAttribute('aria-selected') == "true") {
                             return true;
@@ -720,7 +774,8 @@ function main(filter_url, imp_filter_url) {
                 }
                 //ユーザーページ検出用
                 function is_user_page() {
-                    if (document.querySelector('div[data-testid="UserName"]') != null) {
+                    //新クライアントは情報抽出スクリプトがヘッダーに付ける属性で判定する
+                    if (document.querySelector(is_new_client ? '[cslt_user_page_info_element]' : 'div[data-testid="UserName"]') != null) {
                         return true;
                     } else {
                         return false
@@ -736,11 +791,44 @@ function main(filter_url, imp_filter_url) {
                 }
                 //報告用タイムライン検出関数
                 function is_timeline_follow_report() {
-                    if (cslp_settings.oneclick_report_timeline_disable == true && window.location.pathname.match("\/home")?.length == 1 && document.querySelectorAll('div[data-testid="ScrollSnap-List"] div[role="tab"]')[1]?.getAttribute('aria-selected') == "true") {
+                    if (cslp_settings.oneclick_report_timeline_disable == true && window.location.pathname.match("\/home")?.length == 1 && document.querySelectorAll(get_timeline_tab_selector())[1]?.getAttribute('aria-selected') == "true") {
                         return true;
                     } else {
                         return false;
                     }
+                }
+                //新クライアントのプロフィール上部にある「もっと見る」ボタン取得
+                function get_new_client_user_page_more_btn() {
+                    return [...document.querySelectorAll('main button[aria-haspopup="menu"]:has(use[href="#icon-more-dots-hor"])')].find((btn) => !btn.closest("li"));
+                }
+                //プロフィール上部に付けた報告ボタン
+                let new_client_user_page_report_btn = null;
+                //新クライアントのプロフィール上部に報告ボタンを表示させる
+                function set_new_client_user_page_report_btn() {
+                    //ボタンを出さない設定の場合は何もしない
+                    if (cslp_settings.oneclick_report != true && cslp_settings.oneclick_report_after_mode != "3" && cslp_settings.oneclick_report_after_mode != "4") return;
+                    
+                    const page_user_scr_name = window.location.pathname.split("/")[1];
+                    if (!page_user_scr_name) return;
+                    //このユーザーのボタンが付いている間は画面内を検索しないようにする
+                    if (new_client_user_page_report_btn?.isConnected && new_client_user_page_report_btn.getAttribute("cslt_report_user_scr_name") === page_user_scr_name) return;
+                    
+                    //別のユーザーの情報が残っている場合がある為、URLのユーザー名と一致する要素だけ使う
+                    const header_elem = document.querySelector(`[cslt_user_page_user_scr_name="${CSS.escape(page_user_scr_name)}" i]`);
+                    if (!header_elem) return;
+
+                    const more_btn = get_new_client_user_page_more_btn();
+                    if (!more_btn) return;
+
+                    const old_report_btn = more_btn.parentElement.parentElement.querySelector(".cslt_report_user_page");
+                    if (old_report_btn) {
+                        if (old_report_btn.getAttribute("cslt_report_user_scr_name") === page_user_scr_name) return;
+                        
+                        //画面移動で前のユーザーのボタンが残っている場合は再度表示させ直す
+                        old_report_btn.remove();
+                    }
+                    report_btn_init(header_elem, "user_page", JSON.parse(header_elem.getAttribute("cslt_tweet_info")));
+                    new_client_user_page_report_btn = more_btn.parentElement.parentElement.querySelector(".cslt_report_user_page");
                 }
                 /* メイン動作関数 */
                 function run() {
@@ -753,13 +841,21 @@ function main(filter_url, imp_filter_url) {
                     if(cslp_settings.oneclick_report_notification_page_disable && window.location.pathname.match(/^\/notifications$/)?.length == 1 || cslp_settings.oneclick_report_after_mode == "5" && window.location.pathname.match(/^\/notifications$/)?.length == 1){
                         return;
                     }
+                    //新クライアントのプロフィール上部は一覧の外にあるので個別に処理する
+                    if (is_new_client) {
+                        set_new_client_user_page_report_btn();
+                    }
                     /*以下、スパム対策と報告用機能付加処理*/
                     //元ツイートスクリーンネーム取得
                     const tweet_root_user_scrname = get_tweet_status_root_user();
                     const target_tweet_ids = [];
                     //ターゲット要素取得(任意のフラグは「:not()」内にOR条件で追加しましょう)
                     const not_selector = `:not([cslt_tweet_info_mytweet_flag="true"],[cslt_white_list_user],[cslt_hide_flag="true"],[cslt_blue_bypass_flag="true"],[cslt_night_spam_processed_flag="true"],[cslt_process_ok="true"],[cslt_temp_fail_report_flag="fail_tweet"])`;
-                    const target_selector = `div[data-testid="cellInnerDiv"][cslt_tweet_info]${not_selector},li[cslt_tweet_info]${not_selector}`;//,[cslt_report_btn_set_flag="true"] ${cslt_exclusion_css_flag}
+
+                    //新クライアントの返信セレクタ
+                    const new_client_thread_selector = is_new_client ? `,li div[data-href][cslt_tweet_info]${not_selector}` : "";
+                    const target_selector = `div[data-testid="cellInnerDiv"][cslt_tweet_info]${not_selector},li[cslt_tweet_info]${not_selector}${new_client_thread_selector}`;//,[cslt_report_btn_set_flag="true"] ${cslt_exclusion_css_flag}
+
                     const target_tweet_element = target_elem.querySelectorAll(target_selector);
                     /* 非表示等動作 */
                     /* TIPS:新しい非表示機能付けたけど画面が固まってしまう場合、フラグが立っていない可能性があります！
@@ -1597,7 +1693,8 @@ function main(filter_url, imp_filter_url) {
                                     } else {
                                         let ins_html = `<div class="cslt_spam_link_found" style="position: absolute;z-index: 99999;width: 100%;height: 101%;display: flex;align-items: center;text-align: center;justify-content: center;background-color: rgba(0,0,0,0.75);color: #fff;border-radius: 5px 5px 5px 5px;"><p>スパムを検出!<br>ヒットしたURL:${cslt_tweet_info_obj.tw_card_obj.domain}<br>クリックでツイートを開く</p></div>`;
                                         //cslt_target_tweet_elem.querySelector(`div[data-testid="card.wrapper"]`).insertAdjacentHTML("beforebegin", ins_html);
-                                        let night_spam_twitter_card_elem = cslt_target_tweet_elem.querySelector(`div[aria-labelledby][id], a[href="${cslt_tweet_info_obj.tw_card_obj.card_url}"], button:has(img[src*="card_img"])`);
+                                        //新クライアントは投稿の枠自体が div[aria-labelledby][id] に一致するため除外する
+                                        let night_spam_twitter_card_elem = cslt_target_tweet_elem.querySelector(is_new_client ? `a[href="${cslt_tweet_info_obj.tw_card_obj.card_url}"], button:has(img[src*="card_img"])` : `div[aria-labelledby][id], a[href="${cslt_tweet_info_obj.tw_card_obj.card_url}"], button:has(img[src*="card_img"])`);
                                         if (night_spam_twitter_card_elem != null) {
                                             night_spam_twitter_card_elem.dataset.csltIsSpam = true;
                                             if (is_new_client) {
@@ -1636,7 +1733,8 @@ function main(filter_url, imp_filter_url) {
                                         cslt_target_tweet_elem.textContent = "";
                                     } else {
                                         let ins_html = `<div class="cslt_spam_link_found" style="position: absolute;z-index: 99999;width: 100%;height: 101%;display: flex;align-items: center;text-align: center;justify-content: center;background-color: rgba(0,0,0,0.75);color: #fff;border-radius: 5px 5px 5px 5px;"><p>スパムを検出!<br>ヒットしたURL:${video_card_url.host}<br>クリックでツイートを開く</p></div>`;
-                                        let night_spam_twitter_card_elem = cslt_target_tweet_elem.querySelector(`div[aria-labelledby][id], a[href="${video_card_url_data.url}"]`);
+                                        //新クライアントは投稿の枠自体が div[aria-labelledby][id] に一致するため除外する
+                                        let night_spam_twitter_card_elem = cslt_target_tweet_elem.querySelector(is_new_client ? `a[href="${video_card_url_data.url}"]` : `div[aria-labelledby][id], a[href="${video_card_url_data.url}"]`);
                                         if (night_spam_twitter_card_elem != null) {
                                             night_spam_twitter_card_elem.dataset.csltIsSpam = true;
                                             if (is_new_client) {
@@ -1731,7 +1829,13 @@ function main(filter_url, imp_filter_url) {
                         switch (mode) {
                             case "notification":
                                 //console.log(notification_users_data)
-                                target_tweet_elem.querySelector('article').insertAdjacentHTML("beforeend", `<div class="cslt_report_icon_notification_wrap"></div>`);
+                                //開発者情報提供モードは通知では無効なのでボタンを出さない
+                                if (cslp_settings.oneclick_report_after_mode == "5") break;
+                                //新クライアントはarticleの無い通知があってもエラーにしない
+                                const notification_article = target_tweet_elem.querySelector('article');
+                                if (!is_new_client || notification_article) {
+                                    notification_article.insertAdjacentHTML("beforeend", `<div class="cslt_report_icon_notification_wrap"></div>`);
+                                }
                                 for (let notification_users_index = 0; notification_users_index < notification_users_data.user_data_array.length; notification_users_index++) {
                                     report_init(target_tweet_elem, "notification", notification_users_data.user_data_array[notification_users_index]);
                                 }
@@ -1791,9 +1895,21 @@ function main(filter_url, imp_filter_url) {
                     const random_id = Math.random().toString(32).substring(2).replaceAll(/[0-9]/g, "") + Math.random().toString(32).substring(2);
                     //フォロー中とユーザー検索ページで等ボタン表示
                     if (is_follow_page() || is_status_rt() && cslp_settings.oneclick_report_follow_list == true || window.location.search.match(/f=user/g)?.length == 1 && cslp_settings.oneclick_report_follow_list == true) {
-                        if (cslp_settings.imp_user_block == true && cslp_settings.follow_list_imp_find_user == true) {
+                        //新クライアントはUserCellが無いので、一覧の行(li)とその情報を使う
+                        if (is_new_client) {
+                            if (cslp_settings.imp_user_block == true && cslp_settings.follow_list_imp_find_user == true) {
+                                const list_user_scr_name = JSON.parse(input_element.getAttribute("cslt_tweet_info")).user_data?.scr_name;
+                                if (list_user_scr_name && imp_user_block_list_regexp?.test(list_user_scr_name) && input_element.getAttribute("cslt_flag") != "follower_imp_ok") {
+                                    input_element.style.backgroundColor = "#ffb9ad";
+                                    input_element.title = "CSLTのインプレフィルターによりスパムとしてマークされています";
+                                }
+                                input_element.setAttribute("cslt_flag", "follower_imp_ok");
+                            }
+                            //ユーザーアイコンの下に配置
+                            input_element.querySelector('div[data-href] a:has(img)')?.insertAdjacentHTML("afterend", `<a cslt_report_btn cslt_report_follow_btn id="${random_id}" class="cslt_report_icon" title="報告"></a>`);
+                        }
+                        if (!is_new_client && cslp_settings.imp_user_block == true && cslp_settings.follow_list_imp_find_user == true) {
                             const follower_user_id = input_element.querySelector('[data-testid="UserCell"] a[role="link"]')?.href.replace(/(https:\/\/x.com\/|https:\/\/twitter.com\/)/g, "");
-                            //TODO: 新クライアントの通知とフォロー画面が確認できていないので、今後対応させる
                             if (imp_user_block_list_regexp.test(follower_user_id) && input_element.querySelector('[data-testid="UserCell"]').getAttribute("cslt_flag") != "follower_imp_ok") {
                                 input_element.querySelector('[data-testid="UserCell"]').setAttribute("cslt_flag", "follower_imp_ok");
                                 input_element.querySelector('[data-testid="UserCell"]').style.backgroundColor = "#ffb9ad";
@@ -1804,11 +1920,12 @@ function main(filter_url, imp_filter_url) {
                         }
                         input_element.querySelector('[data-testid="UserCell"]')?.insertAdjacentHTML("beforeend", `<a cslt_report_btn id="${random_id}" class="cslt_report_icon" title="報告"></a>`);
                     } else {
-                        const is_input_elem_li = input_element.tagName === 'LI';
+                        //新クライアントの投稿要素(liまたは返信ツリー内の投稿ごとのdiv)
+                        const is_input_elem_li = input_element.tagName === 'LI' || is_new_client && input_element.matches('div[data-href]');
                         //"follow"
                         switch (btn_mode) {
                             case "follow":
-                                //新クライアントは現状、調査ができないので一旦無効にしておく
+                                //新クライアント向けのこの処理は上の処理で対応済
                                 if (!is_new_client){
                                     input_element.querySelector('[data-testid="UserCell"]').insertAdjacentHTML("beforeend", `<a cslt_report_btn id="${random_id}" class="cslt_report_icon" title="報告"></a>`);
                                 }
@@ -1816,7 +1933,7 @@ function main(filter_url, imp_filter_url) {
                             case "share":
                                 //従来のボタン配置
                                 if(is_input_elem_li){
-                                    input_element.querySelector('button[data-engagement-action="share"]:not([cslt_flag="report_ok"]), button:has(use[href="#icon-share-ios"]):not([cslt_flag="report_ok"])').insertAdjacentHTML("afterend", `<a cslt_report_btn id="${random_id}" class="cslt_report_icon" title="報告"></a>`);
+                                    input_element.querySelector('button[data-engagement-action="share"]:not([cslt_flag="report_ok"]), button:has(use[href="#icon-share-ios"]):not([cslt_flag="report_ok"])')?.insertAdjacentHTML("afterend", `<a cslt_report_btn id="${random_id}" class="cslt_report_icon" title="報告"></a>`);
                                 }else{
                                     input_element.querySelector('div[role="group"]:not([cslt_flag="report_ok"])').insertAdjacentHTML("beforeend", `<a cslt_report_btn id="${random_id}" class="cslt_report_icon" title="報告"></a>`);
                                 }
@@ -1824,20 +1941,28 @@ function main(filter_url, imp_filter_url) {
                             case "more":
                                 //もっと見る付近に配置
                                 if(is_input_elem_li){
-                                    input_element.querySelector('button:has(use[href="#icon-more-dots-hor"]):not([cslt_flag="report_ok"]), button[id^="base-ui-"]:not([cslt_flag="report_ok"])').insertAdjacentHTML("afterend", `<a cslt_report_btn id="${random_id}" class="cslt_report_icon" title="報告"></a>`);
+                                    input_element.querySelector('button:has(use[href="#icon-more-dots-hor"]):not([cslt_flag="report_ok"])')?.insertAdjacentHTML("afterend", `<a cslt_report_btn id="${random_id}" class="cslt_report_icon" title="報告"></a>`);
                                 }else{
                                     input_element.querySelector('article').insertAdjacentHTML("beforeend", `<div class="cslt_report_icon_tweetmore_wrap"><a cslt_report_btn id="${random_id}" class="cslt_report_icon" title="報告"></a></div>`);
                                 }
                                 break;
                             case "notification":
-                                //新クライアントは現状、調査ができないので一旦無効にしておく
-                                if (!is_new_client){
+                                if (is_new_client) {
+                                    input_element.querySelector('.cslt_report_icon_notification_wrap')?.insertAdjacentHTML("beforeend", `<a cslt_report_btn id="${random_id}" class="cslt_report_icon"></a>`);
+                                    const notification_btn = document.getElementById(random_id);
+                                    if (notification_btn) {
+                                        const notification_user = notification_user_page_data.user_data;
+                                        notification_btn.title = `${notification_user.name ?? notification_user.scr_name}(@${notification_user.scr_name})を報告`;
+                                    }
+                                } else {
                                     input_element.querySelector('.cslt_report_icon_notification_wrap').insertAdjacentHTML("beforeend", `<a cslt_report_btn id="${random_id}" class="cslt_report_icon" title="${notification_user_page_data.user_data.name}(@${notification_user_page_data.user_data.scr_name})を報告"></a>`);
                                 }
                                 break;
                             case "user_page":
-                                //新クライアントは現状、調査ができないので一旦無効にしておく
-                                if (!is_new_client){
+                                if (is_new_client) {
+                                    //「もっと見る」ボタンの左に配置
+                                    get_new_client_user_page_more_btn()?.parentElement.insertAdjacentHTML("beforebegin", `<a cslt_report_btn id="${random_id}" class="cslt_report_user_page" cslt_report_user_scr_name="${window.location.pathname.split("/")[1]}" title="このユーザーを報告"><div class="cslt_report_icon"></div></a>`);
+                                } else {
                                     input_element.closest('div[aria-label][tabindex="0"]').querySelector('button[data-testid="userActions"][aria-haspopup="menu"][role="button"]').insertAdjacentHTML("afterend", `<a cslt_report_btn id="${random_id}" class="cslt_report_user_page" title="このユーザーを報告"><div class="cslt_report_icon"></div></a>`);
                                 }
                                 break;
@@ -1853,7 +1978,7 @@ function main(filter_url, imp_filter_url) {
                     if (cslp_settings.hit_url_copy == true && btn_mode != "notification") {
                         //URLコピー用要素追加
                         let tweet_info_copy_ins_html = `<div id="cslt_tweet_info_copy_${random_id}" class="cslt_tweetdata_copy" style="width: 100%;height: 100%;position: absolute;z-index: 100;display: flex;align-items: center;text-align: center;justify-content: center;font-weight:bold;background-color: rgba(0,0,0,0.75);color: #fff;outline:solid 5px #1173ff;outline-offset:-5px;cursor:copy;visibility:hidden;">クリックで情報をコピー</div>`;
-                        const reply_elem_user_cell_copy = input_element.closest('li[cslt_tweet_info], [data-testid="cellInnerDiv"], [data-testid="UserCell"]:not([cslt_copy_tweet_data_success])');
+                        const reply_elem_user_cell_copy = input_element.closest(is_new_client ? 'div[data-href][cslt_tweet_info], li[cslt_tweet_info]' : 'li[cslt_tweet_info], [data-testid="cellInnerDiv"], [data-testid="UserCell"]:not([cslt_copy_tweet_data_success])');
                         
                         //ターゲットとなる投稿本体の存在状態によって追加を決定する
                         if(reply_elem_user_cell_copy){
@@ -1894,7 +2019,7 @@ function main(filter_url, imp_filter_url) {
                         if (report_confirm == true) {
                             const report_srvurl = cslp_settings.oneclick_developer_reportsrv_url;
                             //console.log(random_id);
-                            const target_element = this.closest('[data-testid="cellInnerDiv"], li[cslt_tweet_info]');
+                            const target_element = this.closest(is_new_client ? 'div[data-href][cslt_tweet_info], li[cslt_tweet_info]' : '[data-testid="cellInnerDiv"], li[cslt_tweet_info]');
                             //console.log(target_element)
                             let tweet_info = null;
                             switch (btn_mode) {
@@ -1926,7 +2051,8 @@ function main(filter_url, imp_filter_url) {
                             //console.log(get_cookie_twid)
                             if (get_cookie_twid != tweet_info.user_data.user_id || cslp_settings.oneclick_report_after_mode == '3' || cslp_settings.oneclick_report_after_mode == '4' || cslp_settings.oneclick_report_after_mode == '5') {
                                 if (cslp_settings.oneclick_report == true) {
-                                    if (Number(cslp_settings.oneclick_report_after_mode) <= 2) {
+                                    //ユーザーページは開発者情報提供モードでも報告する(情報提供はしない)
+                                    if (Number(cslp_settings.oneclick_report_after_mode) <= 2 || btn_mode == "user_page" && cslp_settings.oneclick_report_after_mode == "5" && get_cookie_twid != tweet_info.user_data.user_id) {
                                         //報告処理
                                         if (is_community_page != true) {
                                             //コミュニティ内ではない場合
@@ -1941,7 +2067,8 @@ function main(filter_url, imp_filter_url) {
                                                             });
                                                             break;
                                                         case "user_page":
-                                                            report_tweet(cslp_settings.oneclick_report_option, target_element, tweet_info.user_data.user_id, location.host,"none", true, tweet_info).then((report_status) => {
+                                                            //新クライアントのユーザー情報は投稿の報告データを持たないので、ユーザー報告にする
+                                                            report_tweet(cslp_settings.oneclick_report_option, target_element, tweet_info.user_data.user_id, location.host, is_new_client ? "user" : "none", true, tweet_info).then((report_status) => {
                                                                 resolve(report_status);
                                                             });
                                                             break;
@@ -2181,13 +2308,14 @@ function main(filter_url, imp_filter_url) {
                                     }
                                 }
                                 //開発者情報提供は通知とユーザーページでは無効とする
-                                if(btn_mode != "notification" || btn_mode != "user_page"){
+                                if(btn_mode != "notification" && btn_mode != "user_page"){
                                     if (cslp_settings.oneclick_developer_report == true && cslp_settings.oneclick_report_after_mode == '5') {
                                         //開発者情報提供
                                         if (get_cookie_twid != tweet_info.user_data.user_id) {
                                             //アカウント蓄積
                                             //console.log(JSON.stringify(imp_account))
-                                            if (is_follow_page() == false) {
+                                            //新クライアントのプロフィール上部は対象の投稿要素が無いので実行しない
+                                            if (is_follow_page() == false && !(is_new_client && btn_mode == "user_page")) {
                                                 developer_spam_user_share(report_srvurl, target_element);
                                                 tweet_area_clear(target_element, "report_only");
                                                 systemMessagePanel.setMessage("情報提供の処理を行いました", "info");
@@ -2550,7 +2678,12 @@ function main(filter_url, imp_filter_url) {
                 }
             }
             function copy_tweet_data(element_json, target_id) {
-                document.getElementById(target_id).addEventListener("click", function () {
+                document.getElementById(target_id).addEventListener("click", function (event) {
+                    //返信ツリーではパネルが投稿の枠の中に入るため、投稿が開かないようにする
+                    if (is_new_client) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
                     const copy_obj = JSON.parse(element_json);
                     delete copy_obj.user_report_json;
                     delete copy_obj.report_json;
@@ -3292,12 +3425,20 @@ async function tweet_area_clear(target_element, mode) {
                 target_element.textContent = "";
                 break;
             case "mute_block":
-                const target_other_tweet_all = document.querySelectorAll('div[data-testid="cellInnerDiv"][cslt_tweet_info]:not([cslt_temp_hide_flag="complete"],[cslt_hide_flag="true"])');
+                //新クライアントはliと返信ツリー内のdivが対象(通知欄の要素はuser_dataを持たないので除く)
+                const target_other_tweet_selector = is_new_client
+                    ? 'li[cslt_tweet_info]:not([cslt_temp_hide_flag="complete"],[cslt_hide_flag="true"],[cslt_notifications_page_element]),li div[data-href][cslt_tweet_info]:not([cslt_temp_hide_flag="complete"],[cslt_hide_flag="true"])'
+                    : 'div[data-testid="cellInnerDiv"][cslt_tweet_info]:not([cslt_temp_hide_flag="complete"],[cslt_hide_flag="true"])';
+                const target_other_tweet_all = document.querySelectorAll(target_other_tweet_selector);
                 for (let index = 0; index < target_other_tweet_all.length; index++) {
                     const all_target_tweet_info = JSON.parse(target_other_tweet_all[index].getAttribute("cslt_tweet_info"));
                     //console.log(all_target_tweet_info)
                     if (all_target_tweet_info.user_data.user_id == target_tweet_user_id) {
                         target_element.setAttribute("cslt_temp_hide_flag", "complete");
+                        //返信ツリー内の投稿はこの属性を元にCSSで非表示にする
+                        if (is_new_client) {
+                            target_other_tweet_all[index].setAttribute("cslt_temp_hide_flag", "complete");
+                        }
                         target_other_tweet_all[index].textContent = "";
                     }
                 }
@@ -3348,8 +3489,15 @@ function get_tweet_status_root_user() {
 }
 //ブロック・ミュートインポート/エクスポート機能関数
 function block_mute_io() {
-    if (document.getElementsByClassName('cslt_block_mute_io_btn_wrap').length == 0 && document.querySelector('a[target="_blank"][role="link"]')?.closest('div:not([dir="ltr"])') != null) {
-        document.querySelector('a[target="_blank"][role="link"]').closest('div:not([dir="ltr"])').insertAdjacentHTML('afterbegin', `<div class="cslt_block_mute_io_btn_wrap"><div class="cslt_block_mute_list_func_btn" id="cslt_block_mute_userlist_import_btn"><span>リストインポート</span><span>(CSLT/試験実装)</span><input type="file" accept="application/json" class="cslt_userlist_data_input" id="cslt_block_mute_userlist_input_data"/></div><div class="cslt_block_mute_list_func_btn" id="cslt_block_mute_userlist_export_btn"><span>リストエクスポート</span><span>(CSLT/試験実装)</span></div></div>`);
+    //ボタンが表示されている間は何もしない
+    const old_io_btn_wrap = document.getElementsByClassName('cslt_block_mute_io_btn_wrap')[0];
+    if (old_io_btn_wrap?.checkVisibility()) return;
+    //非表示の画面に残ったボタンは再度表示させ直す
+    old_io_btn_wrap?.remove();
+    //ボタンを置く場所(新クライアントはタブの上に配置する)
+    const io_btn_target_elem = is_new_client ? [...document.querySelectorAll('[data-settings-screen] [role="tablist"]')].find((tab_list) => tab_list.checkVisibility())?.closest('div[data-orientation]:not([role="tablist"])') : document.querySelector('a[target="_blank"][role="link"]')?.closest('div:not([dir="ltr"])');
+    if (io_btn_target_elem != null) {
+        io_btn_target_elem.insertAdjacentHTML('afterbegin', `<div class="cslt_block_mute_io_btn_wrap"><div class="cslt_block_mute_list_func_btn" id="cslt_block_mute_userlist_import_btn"><span>リストインポート</span><span>(CSLT/試験実装)</span><input type="file" accept="application/json" class="cslt_userlist_data_input" id="cslt_block_mute_userlist_input_data"/></div><div class="cslt_block_mute_list_func_btn" id="cslt_block_mute_userlist_export_btn"><span>リストエクスポート</span><span>(CSLT/試験実装)</span></div></div>`);
         document.querySelector("#cslt_block_mute_userlist_export_btn").addEventListener("click", async function () {
             function download_list(user_list, mode) {
                 const now_date = new Date();
