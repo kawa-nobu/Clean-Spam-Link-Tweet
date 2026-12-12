@@ -990,11 +990,12 @@
 
   //liの中のツイートごとの要素を集める
   function getTweetBlocks(li) {
-    return [...li.querySelectorAll('div[role="link"][data-href]')].filter(
+    const selector = 'div[role="link"][data-href], div[role="article"][data-href]';
+    return [...li.querySelectorAll(selector)].filter(
       (block) =>
         /\/status\/\d+/.test(block.getAttribute("data-href")) &&
         //引用など、別のツイートの中に入っているものは除く
-        !block.parentElement.closest('div[role="link"][data-href]'),
+        !block.parentElement.closest(selector),
     );
   }
 
