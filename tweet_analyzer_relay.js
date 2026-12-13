@@ -1230,7 +1230,7 @@
 
   //本モード動作中メッセージ表示(完全な実装後に消す)
   function setCompatibleModeUserMessage() {
-    const closeFlag = localStorage.getItem("cslt_2607_ref_msg_read");
+    const closeFlag = localStorage.getItem("cslt_2612a_ref_msg_read");
     if (closeFlag === "true") return;
 
     class CsltCompatibleModeUserMessage extends HTMLElement {
@@ -1249,7 +1249,7 @@
         gap: 12px;
         width: 100%;
         padding: 8px;
-        background: #ffeb3b66;
+        background: #3bff4b66;
         font-size: 14px;
         font-family: sans-serif;
         box-sizing: border-box;
@@ -1263,11 +1263,11 @@
         text.innerHTML = `
     [CSLT開発者からのメッセージ]
     <br/>
-    Xの大規模な仕様変更に伴い、対策用の仮実装モードで動作しています。
+    Xの大規模な仕様変更への対応が一段落し、仮実装モードから通常モードへ移行しました。
     <br/>
-    一部機能が正常に動作しない場合があります。
+    ただし、Xの内部仕様は今後も頻繁に変わる可能性があり、一部の機能が正常に動作しない場合があります。
     <br/>
-    現在復旧作業を進めておりますので、今しばらくお待ちください。
+    引き続き対応を進めてまいりますので、ご理解のほどよろしくお願いいたします。
     <br/>
     <a href="https://github.com/kawa-nobu/Clean-Spam-Link-Tweet/wiki/%E5%A4%A7%E8%A6%8F%E6%A8%A1%E3%81%AA%E4%BB%95%E6%A7%98%E5%A4%89%E6%9B%B4%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6" target="_blank" rel="noopener noreferrer">詳細はこちら</a>
     （閉じると次回以降表示されません）`;
@@ -1276,7 +1276,7 @@
         btn.textContent = "閉じる";
         btn.style = 'text-wrap-mode: nowrap;';
         btn.addEventListener("click", () => {
-          localStorage.setItem("cslt_2607_ref_msg_read", true);
+          localStorage.setItem("cslt_2612a_ref_msg_read", true);
           this.alive = false;
           this.remove();
         });
