@@ -1691,7 +1691,7 @@ function main(filter_url, imp_filter_url) {
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         cslt_target_tweet_elem.textContent = "";
                                     } else {
-                                        let ins_html = `<div class="cslt_spam_link_found" style="position: absolute;z-index: 99999;width: 100%;height: 101%;display: flex;align-items: center;text-align: center;justify-content: center;background-color: rgba(0,0,0,0.75);color: #fff;border-radius: 5px 5px 5px 5px;"><p>スパムを検出!<br>ヒットしたURL:${cslt_tweet_info_obj.tw_card_obj.domain}<br>クリックでツイートを開く</p></div>`;
+                                        let ins_html = `<div class="cslt_spam_link_found" style="position: absolute;z-index: 99999;width: 100%;height: 101%;display: flex;align-items: center;text-align: center;justify-content: center;background-color: rgba(0,0,0,0.75);color: #fff;border-radius: 5px 5px 5px 5px;"><p>スパムを検出!<br>ヒットしたURL:${escape_html(cslt_tweet_info_obj.tw_card_obj.domain)}<br>クリックでツイートを開く</p></div>`;
                                         //cslt_target_tweet_elem.querySelector(`div[data-testid="card.wrapper"]`).insertAdjacentHTML("beforebegin", ins_html);
                                         //新クライアントは投稿の枠自体が div[aria-labelledby][id] に一致するため除外する
                                         let night_spam_twitter_card_elem = cslt_target_tweet_elem.querySelector(is_new_client ? `a[href="${cslt_tweet_info_obj.tw_card_obj.card_url}"], button:has(img[src*="card_img"])` : `div[aria-labelledby][id], a[href="${cslt_tweet_info_obj.tw_card_obj.card_url}"], button:has(img[src*="card_img"])`);
@@ -1707,7 +1707,7 @@ function main(filter_url, imp_filter_url) {
                                                     night_spam_twitter_card_elem = night_spam_twitter_card_elem.parentElement;
                                                 }
                                                 night_spam_twitter_card_elem.style.position = "relative";
-                                                ins_html = `<div class="cslt_spam_link_found" style="inset:0;border-radius:5px;"><p>スパムを検出!<br>ヒットしたURL:${cslt_tweet_info_obj.tw_card_obj.domain}<br>クリックでツイートを開く</p></div>`;
+                                                ins_html = `<div class="cslt_spam_link_found" style="inset:0;border-radius:5px;"><p>スパムを検出!<br>ヒットしたURL:${escape_html(cslt_tweet_info_obj.tw_card_obj.domain)}<br>クリックでツイートを開く</p></div>`;
                                             }else{
                                                 night_spam_twitter_card_elem.style.setProperty("--cslt-spam-host", JSON.stringify(cslt_tweet_info_obj.tw_card_obj.domain));
                                                 ins_html = "";
@@ -1784,7 +1784,7 @@ function main(filter_url, imp_filter_url) {
                                                     if (rect.width < 230) {
                                                         ins_html = `<div class="cslt_spam_link_found" style="inset:0;font-size:0.5rem;"><p>スパム</p></div>`;
                                                     } else {
-                                                        ins_html = `<div class="cslt_spam_link_found" style="inset:0;"><p>スパムを検出!&nbsp;(${host})</p></div>`;
+                                                        ins_html = `<div class="cslt_spam_link_found" style="inset:0;"><p>スパムを検出!&nbsp;(${escape_html(host)})</p></div>`;
                                                     }
                                                     night_spam_text_url_nodelist[spam_link_index].style.position = "relative";
                                                     night_spam_text_url_nodelist[spam_link_index].insertAdjacentHTML("afterbegin", ins_html);
@@ -1946,23 +1946,17 @@ function main(filter_url, imp_filter_url) {
                                     input_element.querySelector('article').insertAdjacentHTML("beforeend", `<div class="cslt_report_icon_tweetmore_wrap"><a cslt_report_btn id="${random_id}" class="cslt_report_icon" title="報告"></a></div>`);
                                 }
                                 break;
-                            case "notification":
-                                if (is_new_client) {
-                                    input_element.querySelector('.cslt_report_icon_notification_wrap')?.insertAdjacentHTML("beforeend", `<a cslt_report_btn id="${random_id}" class="cslt_report_icon"></a>`);
-                                    const notification_btn = document.getElementById(random_id);
-                                    if (notification_btn) {
-                                        const notification_user = notification_user_page_data.user_data;
-                                        notification_btn.title = `${notification_user.name ?? notification_user.scr_name}(@${notification_user.scr_name})を報告`;
-                                    }
-                                } else {
-                                    input_element.querySelector('.cslt_report_icon_notification_wrap').insertAdjacentHTML("beforeend", `<a cslt_report_btn id="${random_id}" class="cslt_report_icon" title="${notification_user_page_data.user_data.name}(@${notification_user_page_data.user_data.scr_name})を報告"></a>`);
-                                }
+                            case "notification": {
+                                const notification_user = notification_user_page_data.user_data;
+                                const notification_title = escape_html(`${notification_user.name ?? notification_user.scr_name}(@${notification_user.scr_name})を報告`);
+                                input_element.querySelector('.cslt_report_icon_notification_wrap')?.insertAdjacentHTML("beforeend", `<a cslt_report_btn id="${random_id}" class="cslt_report_icon" title="${notification_title}"></a>`);
                                 break;
+                            }
                             case "user_page":
-                                if (is_new_client) {
+                                if(is_new_client){
                                     //「もっと見る」ボタンの左に配置
                                     get_new_client_user_page_more_btn()?.parentElement.insertAdjacentHTML("beforebegin", `<a cslt_report_btn id="${random_id}" class="cslt_report_user_page" cslt_report_user_scr_name="${window.location.pathname.split("/")[1]}" title="このユーザーを報告"><div class="cslt_report_icon"></div></a>`);
-                                } else {
+                                }else{
                                     input_element.closest('div[aria-label][tabindex="0"]').querySelector('button[data-testid="userActions"][aria-haspopup="menu"][role="button"]').insertAdjacentHTML("afterend", `<a cslt_report_btn id="${random_id}" class="cslt_report_user_page" title="このユーザーを報告"><div class="cslt_report_icon"></div></a>`);
                                 }
                                 break;
@@ -3649,6 +3643,11 @@ function array_regexp_escape(input_array, is_group, anchor=false){
     if(anchor) pattern = `^${pattern}$`;
 
     return new RegExp(pattern, is_group ? "g" : "");
+}
+//HTMLに埋め込む文字列をエスケープする
+function escape_html(str){
+    const entities = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
+    return String(str).replace(/[&<>"']/g, (c) => entities[c]);
 }
 //任意月以内検出関数
 function is_date_with_month(date, range){
