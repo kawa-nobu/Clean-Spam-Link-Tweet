@@ -821,12 +821,14 @@
         }
         tweetResults = scopedId ? src.get(scopedId) : null;
       }
-      if (!tweetResults) {
+      //広告のツイートにはTweetResultsが無いので、TweetのIDをbase64にしたIDで直接探す
+      let rec = tweetResults
+        ? get(src, tweetResults.result)
+        : src.get(btoa("Tweet:" + tweetId));
+      if (!tweetResults && !rec) {
         _lookupMissAt.set(tweetId, Date.now());
         return null;
       }
-
-      let rec = get(src, tweetResults.result);
 
       //可視性の制限がかかったツイート(TweetWithVisibilityResults)は中の本体を使う
       if (rec && rec.__typename === "TweetWithVisibilityResults") {
@@ -844,13 +846,18 @@
 
   /* DOMからしか取れない情報を取得 */
 
+  //liのkeyを取り出す(data-key属性があればそれを使って、存在しなければReactのkeyを使う)
+  function getEntryKey(element) {
+    const dataKey = element.getAttribute("data-key");
+    if (dataKey) return dataKey;
+
+    return getFiber(element)?.memoizedProps?.children?.key ?? null;
+  }
+
   //liのkeyからツイートIDを取り出す
   function getTweetId(element) {
-    const fiber = getFiber(element);
-    if (!fiber) return null;
-
-    const key = fiber.memoizedProps?.children?.key;
-    if (typeof key !== "string") return null;
+    const key = getEntryKey(element);
+    if (!key) return null;
 
     const prefix = TWEET_KEY_PREFIXES.find((p) => key.startsWith(p));
     if (!prefix) return null;
@@ -947,8 +954,8 @@
     for (let i = 0; i < tweets.length; i++) {
       const tweet = tweets[i];
 
-      const key = getFiber(tweet)?.memoizedProps?.children?.key;
-      if (typeof key !== "string") continue;
+      const key = getEntryKey(tweet);
+      if (!key) continue;
 
       //ツイートの場合
       const tweetId = getTweetId(tweet);
