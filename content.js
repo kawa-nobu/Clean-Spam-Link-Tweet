@@ -511,6 +511,11 @@ function main(filter_url, imp_filter_url) {
                         li div[data-href][cslt_temp_hide_flag="complete"] {
                             display: none;
                         }
+                        /* liごと隠すと追加読み込みに影響するので、liは残して中身だけ隠す(中身を消すとReactがエラーになる) */
+                        li[cslt_hide_flag="true"] > *,
+                        li[cslt_temp_hide_flag="complete"] > * {
+                            display: none;
+                        }
                         /* 中の投稿が全部非表示になっても高さ0にしないようにする */
                         li > div:has(> div[data-href][cslt_tweet_info]) {
                             min-height: 1px;
@@ -892,14 +897,14 @@ function main(filter_url, imp_filter_url) {
                                 if(cslt_tweet_info_obj.user_data.blocked_by){
                                     //console.log("UserBlocked=>"+cslt_tweet_info_obj.text)
                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                    cslt_target_tweet_elem.textContent = "";
+                                    if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                     continue;
                                 }
                                 //引用チェック
                                 if(cslt_tweet_info_obj.quoted_obj != null && cslt_tweet_info_obj.quoted_obj.user_data.blocked_by){
                                     //console.log("UserBlockedQuoted=>"+cslt_tweet_info_obj.text)
                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                    cslt_target_tweet_elem.textContent = "";
+                                    if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                     continue;
                                 }
                             }
@@ -921,7 +926,7 @@ function main(filter_url, imp_filter_url) {
                                     if (hide_user_list_regexp.test(cslt_tweet_info_obj.user_data.scr_name)) {
                                         //console.log("black_match=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -932,7 +937,7 @@ function main(filter_url, imp_filter_url) {
                                         if (user_blocking_word_list_regexp.test(cslt_tweet_info_obj.user_data.description)) {
                                             //console.log("UserWordListProfile=>"+cslt_tweet_info_obj.text)
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                            cslt_target_tweet_elem.textContent = "";
+                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                     }
@@ -940,7 +945,7 @@ function main(filter_url, imp_filter_url) {
                                     if (user_blocking_word_list_regexp.test(cslt_tweet_info_obj.text)) {
                                         //console.log("UserWordListReply=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                     //引用内の場合
@@ -948,7 +953,7 @@ function main(filter_url, imp_filter_url) {
                                         if (user_blocking_word_list_regexp.test(cslt_tweet_info_obj.quoted_obj.text)) {
                                             //console.log("UserWordListQuoted=>"+cslt_tweet_info_obj.text)
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                            cslt_target_tweet_elem.textContent = "";
+                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                     }
@@ -957,7 +962,7 @@ function main(filter_url, imp_filter_url) {
                                 if(cslp_settings.promotion_hide){
                                     if(cslt_tweet_info_obj.is_promoted){
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -966,7 +971,7 @@ function main(filter_url, imp_filter_url) {
                                     if(cslt_tweet_info_obj.content_disclosure?.ai_generated_disclosure?.has_ai_generated_media){
                                         //console.log("AIGeneratedFlag=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -975,7 +980,7 @@ function main(filter_url, imp_filter_url) {
                                     if(cslt_tweet_info_obj.quoted_obj?.content_disclosure?.ai_generated_disclosure?.has_ai_generated_media){
                                         //console.log("AIGeneratedFlagQuoted=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -984,7 +989,7 @@ function main(filter_url, imp_filter_url) {
                                     if(cslt_tweet_info_obj.content_disclosure?.advertising_disclosure?.is_paid_promotion){
                                         //console.log("AdvertisingFlag=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -993,7 +998,7 @@ function main(filter_url, imp_filter_url) {
                                     if(cslt_tweet_info_obj.quoted_obj?.content_disclosure?.advertising_disclosure?.is_paid_promotion){
                                         //console.log("AdvertisingFlagQuoted=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -1003,7 +1008,7 @@ function main(filter_url, imp_filter_url) {
                                         //console.log("TwitterForAdvertisers=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         //cslt_target_tweet_elem.setAttribute("cslt_tw_for_adv_flag", "tw4adv_spam_ok");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -1024,7 +1029,7 @@ function main(filter_url, imp_filter_url) {
                                     if(grok_share_tweet_flag){
                                         //console.log("GrokShareTweet=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                     //引用
@@ -1040,7 +1045,7 @@ function main(filter_url, imp_filter_url) {
                                         if(grok_share_quoted_flag){
                                             //console.log("GrokShareQuoted=>"+cslt_tweet_info_obj.text)
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                            cslt_target_tweet_elem.textContent = "";
+                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                     }
@@ -1053,7 +1058,7 @@ function main(filter_url, imp_filter_url) {
                                         if(cslt_tweet_info_obj.user_data.scr_name === "grok"){
                                             //console.log("GrokResponseReply=>"+cslt_tweet_info_obj.text)
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                            cslt_target_tweet_elem.textContent = "";
+                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                         //Grok呼び出し
@@ -1066,7 +1071,7 @@ function main(filter_url, imp_filter_url) {
                                         if(grok_mentions_flag){
                                             //console.log("GrokCalledReply=>"+cslt_tweet_info_obj.text)
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                            cslt_target_tweet_elem.textContent = "";
+                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                         //引用
@@ -1084,14 +1089,14 @@ function main(filter_url, imp_filter_url) {
                                             if(grok_mentions_quoted_flag){
                                                 //console.log("GrokCalledQuoted=>"+cslt_tweet_info_obj.text)
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
                                             }
                                             //回答生成引用
                                             if(cslt_tweet_info_obj.quoted_obj.user_data.scr_name === "grok"){
                                                 //console.log("GrokResponseQuoted=>"+cslt_tweet_info_obj.text)
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
                                             }
                                         }
@@ -1102,7 +1107,7 @@ function main(filter_url, imp_filter_url) {
                                     if(auto_tweet_tools_client_name_regexp.test(cslt_tweet_info_obj.tweet_client)){
                                         //console.log("AutoTweetTools=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -1112,7 +1117,7 @@ function main(filter_url, imp_filter_url) {
                                     if(scam_induction_spam_user_block_regexp.test(cslt_tweet_info_obj.user_data.scr_name)){
                                         //console.log("ScamUsersList=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                     //メンションスクリーンネームチェック
@@ -1127,7 +1132,7 @@ function main(filter_url, imp_filter_url) {
                                         if(scam_users_screen_name_check_flag){
                                             //console.log("ScamUsersListMentions=>"+cslt_tweet_info_obj.text)
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                            cslt_target_tweet_elem.textContent = "";
+                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                     }
@@ -1136,7 +1141,7 @@ function main(filter_url, imp_filter_url) {
                                     if(scam_induction_spam_block_regexp.test(cslt_tweet_info_obj.text)){
                                         //console.log("ScamInductionText=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                     //ユーザープロフィール文チェック
@@ -1144,7 +1149,7 @@ function main(filter_url, imp_filter_url) {
                                         if(scam_induction_spam_user_text_regexp.test(cslt_tweet_info_obj.user_data.description)){
                                             //console.log("ScamInductionDescription=>"+cslt_tweet_info_obj.text)
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                            cslt_target_tweet_elem.textContent = "";
+                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                     }
@@ -1154,7 +1159,7 @@ function main(filter_url, imp_filter_url) {
                                     if(cslt_tweet_info_obj.user_data.description === ""){
                                         //console.log("ProfileDescriptionBlank=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -1163,7 +1168,7 @@ function main(filter_url, imp_filter_url) {
                                     if(is_date_with_month(cslt_tweet_info_obj.user_data.account_create_date, Number(cslp_settings.recent_created_account_hide_range))){
                                         //console.log("RecentCreateUser=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -1172,7 +1177,7 @@ function main(filter_url, imp_filter_url) {
                                     if (imp_user_block_list_regexp.test(cslt_tweet_info_obj.user_data.scr_name)) {
                                         //console.log("IMPAccount=>" + cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -1186,7 +1191,7 @@ function main(filter_url, imp_filter_url) {
                                                 //console.log("AmazonLinkQuoted=>"+cslt_tweet_info_obj.text)
                                                 amazon_link_quoted_hide_flag = true;
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 break;
                                             }
                                         }
@@ -1202,7 +1207,7 @@ function main(filter_url, imp_filter_url) {
                                                 //console.log("AmazonLink=>"+cslt_tweet_info_obj.text)
                                                 amazon_link_reply_hide_flag = true;
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 break;
                                             }
                                         }
@@ -1237,7 +1242,7 @@ function main(filter_url, imp_filter_url) {
                                                 if (hide_blue_tweet_text.length <= Number(cslp_settings.blue_block_value_num)) {
                                                     blue_hide_process_flag = true;
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                    cslt_target_tweet_elem.textContent = "";
+                                                    if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 }
                                             }
                                             break;
@@ -1251,7 +1256,7 @@ function main(filter_url, imp_filter_url) {
                                             if (hide_blue_tweet_text.length <= Number(cslp_settings.blue_block_value_num)) {
                                                 blue_hide_process_flag = true;
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             }
                                             break;
                                         case "2":
@@ -1259,7 +1264,7 @@ function main(filter_url, imp_filter_url) {
                                             if (cslt_tweet_info_obj.user_data.is_blue) {
                                                 blue_hide_process_flag = true;
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             }
                                             break;
                                         default:
@@ -1282,7 +1287,7 @@ function main(filter_url, imp_filter_url) {
                                                         if (reprint_manga_spam_regexp.test(quoted_text_replace_space)) {
                                                             //console.log("MangaNotRoot=>"+cslt_tweet_info_obj.text)
                                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                            cslt_target_tweet_elem.textContent = "";
+                                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                             if (cslt_target_tweet_elem.textContent != "") {
                                                                 //console.log("取りこぼし")
                                                             }
@@ -1294,7 +1299,7 @@ function main(filter_url, imp_filter_url) {
                                                     if (reprint_manga_spam_regexp.test(quoted_text_replace_space)) {
                                                         //console.log("Manga=>"+cslt_tweet_info_obj.text)
                                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                        cslt_target_tweet_elem.textContent = "";
+                                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                         continue;
                                                     }
                                                 }
@@ -1305,7 +1310,7 @@ function main(filter_url, imp_filter_url) {
                                                         if (cslt_tweet_info_obj.quoted_obj.possibly_sensitive == true || cslt_tweet_info_obj.quoted_obj.possibly_sensitive_editable == true && reprint_manga_spam_regexp.test(quoted_text_replace_space)) {
                                                             //console.log("MangaNotRoot=>"+cslt_tweet_info_obj.text)
                                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                            cslt_target_tweet_elem.textContent = "";
+                                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                             continue;
                                                         }
                                                     }
@@ -1314,7 +1319,7 @@ function main(filter_url, imp_filter_url) {
                                                     if (cslt_tweet_info_obj.quoted_obj.possibly_sensitive == true || cslt_tweet_info_obj.quoted_obj.possibly_sensitive_editable == true && reprint_manga_spam_regexp.test(quoted_text_replace_space)) {
                                                         //console.log("Manga=>"+cslt_tweet_info_obj.text)
                                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                        cslt_target_tweet_elem.textContent = "";
+                                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                         continue;
                                                     }
                                                 }
@@ -1330,7 +1335,7 @@ function main(filter_url, imp_filter_url) {
                                                         if(reprint_manga_spam_regexp.test(tweet_text_replace_space)){
                                                             //console.log("MangaNotRootText=>"+cslt_tweet_info_obj.text)
                                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                            cslt_target_tweet_elem.textContent = "";
+                                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                             continue;
                                                         }
                                                     }
@@ -1338,7 +1343,7 @@ function main(filter_url, imp_filter_url) {
                                                     if(reprint_manga_spam_regexp.test(tweet_text_replace_space)){
                                                         //console.log("MangaNotRootText=>"+cslt_tweet_info_obj.text)
                                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                        cslt_target_tweet_elem.textContent = "";
+                                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                         continue;
                                                     }
                                                 }
@@ -1355,21 +1360,21 @@ function main(filter_url, imp_filter_url) {
                                             /*if(cslt_tweet_info_obj.user_data.description == ""){
                                                 //console.log("AffiliateProfileDescriptionBlank=>"+cslt_tweet_info_obj.text)
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
                                             }*/
                                             //1か月以内に作成されたアカウントの場合(アカウント売買タイプが目立ってきたため、無効中)
                                             /*if(is_date_with_month(cslt_tweet_info_obj.user_data.account_create_date, 1)){
                                                 //console.log("AffiliateRecentCreateUser=>"+cslt_tweet_info_obj.text)
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
                                             }*/
                                             //ツイートのlangがzhの場合
                                             if (cslt_tweet_info_obj.tweet_lang == "zh") {
                                                 //console.log("AffiliateStrictLangZh=>"+cslt_tweet_info_obj.text)
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
                                             }
                                             //返信本文チェック
@@ -1378,14 +1383,14 @@ function main(filter_url, imp_filter_url) {
                                                 if (affiliate_text_regexp.test(affiliate_check_text) || affiliate_user_text_regexp.test(affiliate_check_text)) {
                                                     //console.log("AffiliateStrictText=>"+cslt_tweet_info_obj.text)
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                    cslt_target_tweet_elem.textContent = "";
+                                                    if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
                                                 }
                                                 //返信本文URLバイパスチェック
                                                 if(affiliate_url_regexp.test(affiliate_check_text)){
                                                     //console.log("AffiliateStrictTextURLBypass=>"+cslt_tweet_info_obj.text)
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                    cslt_target_tweet_elem.textContent = "";
+                                                    if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
                                                 }
                                             }
@@ -1394,7 +1399,7 @@ function main(filter_url, imp_filter_url) {
                                             if (typeof user_desc === "string" && (affiliate_text_regexp.test(user_desc) || affiliate_user_text_regexp.test(user_desc))) {
                                                 //console.log("AffiliateStrictUserDescriptionText=>"+cslt_tweet_info_obj.text)
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
                                             }
                                             //引用
@@ -1404,28 +1409,28 @@ function main(filter_url, imp_filter_url) {
                                                 if(cslt_tweet_info_obj.quoted_obj.user_data.description === ""){
                                                     //console.log("AffiliateStrictQuotedProfileDescriptionBlank=>"+cslt_tweet_info_obj.text)
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                    cslt_target_tweet_elem.textContent = "";
+                                                    if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
                                                 }
                                                 //引用の1か月以内に作成されたアカウントの場合
                                                 if(is_date_with_month(cslt_tweet_info_obj.quoted_obj.user_data.account_create_date, 1)){
                                                     //console.log("AffiliateStrictQuotedRecentCreateUser=>"+cslt_tweet_info_obj.text)
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                    cslt_target_tweet_elem.textContent = "";
+                                                    if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
                                                 }
                                                 //引用のlangがzhの場合
                                                 if (cslt_tweet_info_obj.quoted_obj.tweet_lang == "zh") {
                                                     //console.log("AffiliateStrictQuotedLangZh=>"+cslt_tweet_info_obj.text)
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                    cslt_target_tweet_elem.textContent = "";
+                                                    if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
                                                 }
                                                 //引用返信文
                                                 if (affiliate_text_regexp.test(affiliate_check_quoted_text) || affiliate_user_text_regexp.test(affiliate_check_quoted_text)) {
                                                     //console.log("AffiliateStrictQuotedText=>"+cslt_tweet_info_obj.text)
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                    cslt_target_tweet_elem.textContent = "";
+                                                    if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
                                                 }
                                                 //引用返信ユーザー
@@ -1433,7 +1438,7 @@ function main(filter_url, imp_filter_url) {
                                                 if (typeof quoted_desc === "string" && (affiliate_text_regexp.test(quoted_desc) || affiliate_user_text_regexp.test(quoted_desc))) {
                                                     //console.log("AffiliateStrictUserDescriptionText=>"+cslt_tweet_info_obj.text)
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                    cslt_target_tweet_elem.textContent = "";
+                                                    if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
                                                 }
                                             }
@@ -1447,7 +1452,7 @@ function main(filter_url, imp_filter_url) {
                                                             //console.log("AffiliateStrictVideoQuotedUserDescriptionText=>"+cslt_tweet_info_obj.text)
                                                             quoted_video_user_hide_flag = true;
                                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                            cslt_target_tweet_elem.textContent = "";
+                                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                             break;
                                                         }
                                                     }
@@ -1465,7 +1470,7 @@ function main(filter_url, imp_filter_url) {
                                                     //console.log("Affiliate=>"+cslt_tweet_info_obj.text)
                                                     affiliate_quoted_hide_flag = true;
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                    cslt_target_tweet_elem.textContent = "";
+                                                    if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     break;
                                                 }
                                             }
@@ -1478,7 +1483,7 @@ function main(filter_url, imp_filter_url) {
                                             if(affiliate_text_regexp.test(cslt_tweet_info_obj.quoted_obj.user_data.location)){
                                                 //console.log("QuotedAffiliateStrictUserLocation=>"+cslt_tweet_info_obj.text)
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
                                             }
                                         }
@@ -1486,7 +1491,7 @@ function main(filter_url, imp_filter_url) {
                                         if(affiliate_text_regexp.test(cslt_tweet_info_obj.user_data.location)){
                                             //console.log("AffiliateStrictUserLocation=>"+cslt_tweet_info_obj.text)
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                            cslt_target_tweet_elem.textContent = "";
+                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                         //ツイート本文URLチェック
@@ -1497,7 +1502,7 @@ function main(filter_url, imp_filter_url) {
                                                     //console.log("Affiliate=>"+cslt_tweet_info_obj.text)
                                                     affiliate_reply_hide_flag = true;
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                    cslt_target_tweet_elem.textContent = "";
+                                                    if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     break;
                                                 }
                                             }
@@ -1517,7 +1522,7 @@ function main(filter_url, imp_filter_url) {
                                                 //console.log("AnimatedGIF=>"+cslt_tweet_info_obj.text)
                                                 short_video_gif_hide_flag = true;
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 break;
                                             }
                                             //短い秒数の動画
@@ -1527,7 +1532,7 @@ function main(filter_url, imp_filter_url) {
                                                         //console.log("ShortVideo=>"+cslt_tweet_info_obj.text)
                                                         short_video_gif_hide_flag = true;
                                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                        cslt_target_tweet_elem.textContent = "";
+                                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                         break;
                                                     }
                                                 }
@@ -1543,7 +1548,7 @@ function main(filter_url, imp_filter_url) {
                                     if (look_profile_spam_regexp.test(cslt_tweet_info_obj.text)) {
                                         //console.log("LookProfile=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -1558,7 +1563,7 @@ function main(filter_url, imp_filter_url) {
                                     if (emoji_text_regexp.test(hide_emoji_tweet_text) || cslt_tweet_info_obj.quoted_obj != null && emoji_text_regexp.test(hide_emoji_tweet_quoted_text)) {
                                         //console.log("EmojiText=>"+cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -1574,7 +1579,7 @@ function main(filter_url, imp_filter_url) {
                                         if (arabic_regexp.test(delete_emoji_user_name)) {
                                             //console.log("ArabicUser=>" + cslt_tweet_info_obj.text)
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                            cslt_target_tweet_elem.textContent = "";
+                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                     }
@@ -1583,7 +1588,7 @@ function main(filter_url, imp_filter_url) {
                                         if (arabic_regexp.test(delete_emoji_user_profile)) {
                                             //console.log("ArabicUserDescription=>" + cslt_tweet_info_obj.text)
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                            cslt_target_tweet_elem.textContent = "";
+                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                     }
@@ -1591,7 +1596,7 @@ function main(filter_url, imp_filter_url) {
                                     if (arabic_regexp.test(delete_emoji_text)) {
                                         //console.log("ArabicUserText=>" + cslt_tweet_info_obj.text)
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                     //引用チェック
@@ -1604,7 +1609,7 @@ function main(filter_url, imp_filter_url) {
                                             if (arabic_regexp.test(delete_emoji_quoted_user_name)) {
                                                 //console.log("ArabicUserQuotedName=>" + cslt_tweet_info_obj.text)
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
                                             }
                                         }
@@ -1612,14 +1617,14 @@ function main(filter_url, imp_filter_url) {
                                         if (delete_emoji_quoted_user_profile != null && arabic_regexp.test(delete_emoji_quoted_user_profile)) {
                                             //console.log("ArabicUserQuotedDescription=>" + cslt_tweet_info_obj.text)
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                            cslt_target_tweet_elem.textContent = "";
+                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                         //引用内テキストチェック
                                         if (arabic_regexp.test(delete_emoji_quoted_text)) {
                                             //console.log("ArabicUserQuotedText=>" + cslt_tweet_info_obj.quoted_obj.text)
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                            cslt_target_tweet_elem.textContent = "";
+                                            if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                     }
@@ -1637,7 +1642,7 @@ function main(filter_url, imp_filter_url) {
                                     if (block_mute_user_ids_regex.test(cslt_tweet_info_obj.user_data.user_id)) {
                                         cslt_target_tweet_elem.setAttribute("cslt_temp_hide_flag", "complete");
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -1647,7 +1652,7 @@ function main(filter_url, imp_filter_url) {
                                     if (report_tweet_status_ids_regex.test(cslt_tweet_info_obj.tweet_id)) {
                                         cslt_target_tweet_elem.setAttribute("cslt_temp_hide_flag", "complete");
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
                                     }
                                 }
@@ -1689,7 +1694,7 @@ function main(filter_url, imp_filter_url) {
                                         //ヒットツイート非表示有効&元ツイートでない場合非表示
                                         night_spam_processed_flag = true;
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                     } else {
                                         let ins_html = `<div class="cslt_spam_link_found" style="position: absolute;z-index: 99999;width: 100%;height: 101%;display: flex;align-items: center;text-align: center;justify-content: center;background-color: rgba(0,0,0,0.75);color: #fff;border-radius: 5px 5px 5px 5px;"><p>スパムを検出!<br>ヒットしたURL:${escape_html(cslt_tweet_info_obj.tw_card_obj.domain)}<br>クリックでツイートを開く</p></div>`;
                                         //cslt_target_tweet_elem.querySelector(`div[data-testid="card.wrapper"]`).insertAdjacentHTML("beforebegin", ins_html);
@@ -1730,7 +1735,7 @@ function main(filter_url, imp_filter_url) {
                                         //ヒットツイート非表示有効&元ツイートでない場合非表示
                                         night_spam_processed_flag = true;
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                        cslt_target_tweet_elem.textContent = "";
+                                        if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                     } else {
                                         let ins_html = `<div class="cslt_spam_link_found" style="position: absolute;z-index: 99999;width: 100%;height: 101%;display: flex;align-items: center;text-align: center;justify-content: center;background-color: rgba(0,0,0,0.75);color: #fff;border-radius: 5px 5px 5px 5px;"><p>スパムを検出!<br>ヒットしたURL:${video_card_url.host}<br>クリックでツイートを開く</p></div>`;
                                         //新クライアントは投稿の枠自体が div[aria-labelledby][id] に一致するため除外する
@@ -1769,7 +1774,7 @@ function main(filter_url, imp_filter_url) {
                                                 //ヒットツイート非表示有効&元ツイートでない場合非表示
                                                 night_spam_processed_flag = true;
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
-                                                cslt_target_tweet_elem.textContent = "";
+                                                if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 break;
                                             } else {
                                                 //ヒットツイート非表示無効
@@ -1953,10 +1958,10 @@ function main(filter_url, imp_filter_url) {
                                 break;
                             }
                             case "user_page":
-                                if(is_new_client){
+                                if (is_new_client) {
                                     //「もっと見る」ボタンの左に配置
                                     get_new_client_user_page_more_btn()?.parentElement.insertAdjacentHTML("beforebegin", `<a cslt_report_btn id="${random_id}" class="cslt_report_user_page" cslt_report_user_scr_name="${window.location.pathname.split("/")[1]}" title="このユーザーを報告"><div class="cslt_report_icon"></div></a>`);
-                                }else{
+                                } else {
                                     input_element.closest('div[aria-label][tabindex="0"]').querySelector('button[data-testid="userActions"][aria-haspopup="menu"][role="button"]').insertAdjacentHTML("afterend", `<a cslt_report_btn id="${random_id}" class="cslt_report_user_page" title="このユーザーを報告"><div class="cslt_report_icon"></div></a>`);
                                 }
                                 break;
@@ -3416,7 +3421,7 @@ async function tweet_area_clear(target_element, mode) {
         switch (mode) {
             case "report_only":
                 target_element.setAttribute("cslt_temp_hide_flag", "complete");
-                target_element.textContent = "";
+                if (!is_new_client) target_element.textContent = "";
                 break;
             case "mute_block":
                 //新クライアントはliと返信ツリー内のdivが対象(通知欄の要素はuser_dataを持たないので除く)
@@ -3433,7 +3438,7 @@ async function tweet_area_clear(target_element, mode) {
                         if (is_new_client) {
                             target_other_tweet_all[index].setAttribute("cslt_temp_hide_flag", "complete");
                         }
-                        target_other_tweet_all[index].textContent = "";
+                        if (!is_new_client) target_other_tweet_all[index].textContent = "";
                     }
                 }
                 break;
