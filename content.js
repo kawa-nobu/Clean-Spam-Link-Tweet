@@ -1,5 +1,7 @@
 //const cslt_performance_logging = [];
 //let imp_account = new Array();
+//URLに#cslt_hide_reasonを付けて開くと、非表示にした理由をconsole.logに出す
+const HIDE_REASON_OUTPUT = location.hash.includes("cslt_output_hide_reason");
 let block_list;
 let block_regexp;
 let imp_user_block_list_regexp;
@@ -516,7 +518,7 @@ function main(filter_url, imp_filter_url) {
                         li[cslt_temp_hide_flag="complete"] > * {
                             display: none;
                         }
-                        /* 高さ0だとXが測れず、隠す前の高さの空白が残るので1pxにする */
+                        /* 高さ0だとXが測れず、隠す前の高さの空白が残るので、1pxにする */
                         li[cslt_hide_flag="true"],
                         li[cslt_temp_hide_flag="complete"] {
                             min-height: 1px;
@@ -900,14 +902,14 @@ function main(filter_url, imp_filter_url) {
                             //ブロックされているアカウント非表示
                             if(cslp_settings.blocked_by_hide){
                                 if(cslt_tweet_info_obj.user_data.blocked_by){
-                                    //console.log("UserBlocked=>"+cslt_tweet_info_obj.text)
+                                    if (HIDE_REASON_OUTPUT) console.log("UserBlocked=>"+cslt_tweet_info_obj.text);
                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                     if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                     continue;
                                 }
                                 //引用チェック
                                 if(cslt_tweet_info_obj.quoted_obj != null && cslt_tweet_info_obj.quoted_obj.user_data.blocked_by){
-                                    //console.log("UserBlockedQuoted=>"+cslt_tweet_info_obj.text)
+                                    if (HIDE_REASON_OUTPUT) console.log("UserBlockedQuoted=>"+cslt_tweet_info_obj.text);
                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                     if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                     continue;
@@ -918,7 +920,7 @@ function main(filter_url, imp_filter_url) {
                                 //ホワイトリスト処理
                                 if (cslp_settings.user_register_whitelist.length != 0) {
                                     if (user_whitelist_regexp.test(cslt_tweet_info_obj.user_data.scr_name)) {
-                                        //console.log("match=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("match=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_white_list_user", "");
                                         if(cslp_settings.oneclick_report_btn_all_users || processing_following_user_exclusion_flag){
                                             report_btn_init(cslt_target_tweet_elem, "nomal", null);
@@ -929,7 +931,7 @@ function main(filter_url, imp_filter_url) {
                                 //ブラックリスト処理
                                 if (cslp_settings.user_register_hideuser.length != 0) {
                                     if (hide_user_list_regexp.test(cslt_tweet_info_obj.user_data.scr_name)) {
-                                        //console.log("black_match=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("black_match=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -940,7 +942,7 @@ function main(filter_url, imp_filter_url) {
                                     //ユーザープロフィール文チェック
                                     if (cslp_settings.user_register_word_hide_profile && typeof cslt_tweet_info_obj.user_data.description === "string") {
                                         if (user_blocking_word_list_regexp.test(cslt_tweet_info_obj.user_data.description)) {
-                                            //console.log("UserWordListProfile=>"+cslt_tweet_info_obj.text)
+                                            if (HIDE_REASON_OUTPUT) console.log("UserWordListProfile=>"+cslt_tweet_info_obj.text);
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
@@ -948,7 +950,7 @@ function main(filter_url, imp_filter_url) {
                                     }
                                     //返信or単一ツイートのみの場合
                                     if (user_blocking_word_list_regexp.test(cslt_tweet_info_obj.text)) {
-                                        //console.log("UserWordListReply=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("UserWordListReply=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -956,7 +958,7 @@ function main(filter_url, imp_filter_url) {
                                     //引用内の場合
                                     if (cslt_tweet_info_obj.quoted_obj != null) {
                                         if (user_blocking_word_list_regexp.test(cslt_tweet_info_obj.quoted_obj.text)) {
-                                            //console.log("UserWordListQuoted=>"+cslt_tweet_info_obj.text)
+                                            if (HIDE_REASON_OUTPUT) console.log("UserWordListQuoted=>"+cslt_tweet_info_obj.text);
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
@@ -966,6 +968,7 @@ function main(filter_url, imp_filter_url) {
                                 //プロモーション非表示
                                 if(cslp_settings.promotion_hide){
                                     if(cslt_tweet_info_obj.is_promoted){
+                                        if (HIDE_REASON_OUTPUT) console.log("Promotion=>" + cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -974,7 +977,7 @@ function main(filter_url, imp_filter_url) {
                                 //AI生成フラグ投稿非表示
                                 if(cslp_settings.block_ai_generated_flag){
                                     if(cslt_tweet_info_obj.content_disclosure?.ai_generated_disclosure?.has_ai_generated_media){
-                                        //console.log("AIGeneratedFlag=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("AIGeneratedFlag=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -983,7 +986,7 @@ function main(filter_url, imp_filter_url) {
                                 //AI生成フラグ投稿非表示(引用)
                                 if(cslp_settings.block_ai_generated_flag_on_quoted_post){
                                     if(cslt_tweet_info_obj.quoted_obj?.content_disclosure?.ai_generated_disclosure?.has_ai_generated_media){
-                                        //console.log("AIGeneratedFlagQuoted=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("AIGeneratedFlagQuoted=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -992,7 +995,7 @@ function main(filter_url, imp_filter_url) {
                                 //プロモーションフラグ投稿非表示
                                 if(cslp_settings.block_advertising_flag){
                                     if(cslt_tweet_info_obj.content_disclosure?.advertising_disclosure?.is_paid_promotion){
-                                        //console.log("AdvertisingFlag=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("AdvertisingFlag=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -1001,7 +1004,7 @@ function main(filter_url, imp_filter_url) {
                                 //プロモーションフラグ投稿非表示(引用)
                                 if(cslp_settings.block_advertising_flag_on_quoted_post){
                                     if(cslt_tweet_info_obj.quoted_obj?.content_disclosure?.advertising_disclosure?.is_paid_promotion){
-                                        //console.log("AdvertisingFlagQuoted=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("AdvertisingFlagQuoted=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -1010,7 +1013,7 @@ function main(filter_url, imp_filter_url) {
                                 //Twitter_for_Advertisers投稿非表示
                                 if (cslp_settings.tw_for_adv_block == true) {
                                     if (cslt_tweet_info_obj.tweet_client == 'Twitter for Advertisers') {
-                                        //console.log("TwitterForAdvertisers=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("TwitterForAdvertisers=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         //cslt_target_tweet_elem.setAttribute("cslt_tw_for_adv_flag", "tw4adv_spam_ok");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
@@ -1032,7 +1035,7 @@ function main(filter_url, imp_filter_url) {
                                         }
                                     }
                                     if(grok_share_tweet_flag){
-                                        //console.log("GrokShareTweet=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("GrokShareTweet=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -1048,7 +1051,7 @@ function main(filter_url, imp_filter_url) {
                                             }
                                         }
                                         if(grok_share_quoted_flag){
-                                            //console.log("GrokShareQuoted=>"+cslt_tweet_info_obj.text)
+                                            if (HIDE_REASON_OUTPUT) console.log("GrokShareQuoted=>"+cslt_tweet_info_obj.text);
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
@@ -1061,7 +1064,7 @@ function main(filter_url, imp_filter_url) {
                                         let grok_mentions_flag = false;
                                         //Grok回答生成リプ
                                         if(cslt_tweet_info_obj.user_data.scr_name === "grok"){
-                                            //console.log("GrokResponseReply=>"+cslt_tweet_info_obj.text)
+                                            if (HIDE_REASON_OUTPUT) console.log("GrokResponseReply=>"+cslt_tweet_info_obj.text);
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
@@ -1074,7 +1077,7 @@ function main(filter_url, imp_filter_url) {
                                             }
                                         }
                                         if(grok_mentions_flag){
-                                            //console.log("GrokCalledReply=>"+cslt_tweet_info_obj.text)
+                                            if (HIDE_REASON_OUTPUT) console.log("GrokCalledReply=>"+cslt_tweet_info_obj.text);
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
@@ -1092,14 +1095,14 @@ function main(filter_url, imp_filter_url) {
                                                 }
                                             }
                                             if(grok_mentions_quoted_flag){
-                                                //console.log("GrokCalledQuoted=>"+cslt_tweet_info_obj.text)
+                                                if (HIDE_REASON_OUTPUT) console.log("GrokCalledQuoted=>"+cslt_tweet_info_obj.text);
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                 if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
                                             }
                                             //回答生成引用
                                             if(cslt_tweet_info_obj.quoted_obj.user_data.scr_name === "grok"){
-                                                //console.log("GrokResponseQuoted=>"+cslt_tweet_info_obj.text)
+                                                if (HIDE_REASON_OUTPUT) console.log("GrokResponseQuoted=>"+cslt_tweet_info_obj.text);
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                 if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
@@ -1110,7 +1113,7 @@ function main(filter_url, imp_filter_url) {
                                 //投稿自動化ツールクライアント投稿非表示
                                 if(cslp_settings.auto_tweet_tools_tweet_block){
                                     if(auto_tweet_tools_client_name_regexp.test(cslt_tweet_info_obj.tweet_client)){
-                                        //console.log("AutoTweetTools=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("AutoTweetTools=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -1120,7 +1123,7 @@ function main(filter_url, imp_filter_url) {
                                 if(cslp_settings.scam_induction_spam_block){
                                     //スクリーンネームチェック
                                     if(scam_induction_spam_user_block_regexp.test(cslt_tweet_info_obj.user_data.scr_name)){
-                                        //console.log("ScamUsersList=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("ScamUsersList=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -1135,7 +1138,7 @@ function main(filter_url, imp_filter_url) {
                                             }
                                         }
                                         if(scam_users_screen_name_check_flag){
-                                            //console.log("ScamUsersListMentions=>"+cslt_tweet_info_obj.text)
+                                            if (HIDE_REASON_OUTPUT) console.log("ScamUsersListMentions=>"+cslt_tweet_info_obj.text);
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
@@ -1144,7 +1147,7 @@ function main(filter_url, imp_filter_url) {
                                     
                                     //ツイートチェック
                                     if(scam_induction_spam_block_regexp.test(cslt_tweet_info_obj.text)){
-                                        //console.log("ScamInductionText=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("ScamInductionText=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -1152,7 +1155,7 @@ function main(filter_url, imp_filter_url) {
                                     //ユーザープロフィール文チェック
                                     if(scam_induction_spam_user_text_regexp && typeof cslt_tweet_info_obj.user_data.description === "string"){
                                         if(scam_induction_spam_user_text_regexp.test(cslt_tweet_info_obj.user_data.description)){
-                                            //console.log("ScamInductionDescription=>"+cslt_tweet_info_obj.text)
+                                            if (HIDE_REASON_OUTPUT) console.log("ScamInductionDescription=>"+cslt_tweet_info_obj.text);
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
@@ -1162,7 +1165,7 @@ function main(filter_url, imp_filter_url) {
                                 //プロフィール文空白アカウント非表示
                                 if(cslp_settings.blank_profile_hide){
                                     if(cslt_tweet_info_obj.user_data.description === ""){
-                                        //console.log("ProfileDescriptionBlank=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("ProfileDescriptionBlank=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -1171,7 +1174,7 @@ function main(filter_url, imp_filter_url) {
                                 //最近作成されたアカウント非表示
                                 if(cslp_settings.recent_created_account_hide){
                                     if(is_date_with_month(cslt_tweet_info_obj.user_data.account_create_date, Number(cslp_settings.recent_created_account_hide_range))){
-                                        //console.log("RecentCreateUser=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("RecentCreateUser=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -1180,7 +1183,7 @@ function main(filter_url, imp_filter_url) {
                                 //インプレ稼ぎアカウント非表示
                                 if (cslp_settings.imp_user_block == true && window.location.pathname.match("\/status\/")?.length == 1 || cslp_settings.imp_filter_block_all_area == true && cslp_settings.imp_user_block == true) {
                                     if (imp_user_block_list_regexp.test(cslt_tweet_info_obj.user_data.scr_name)) {
-                                        //console.log("IMPAccount=>" + cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("IMPAccount=>" + cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -1193,7 +1196,7 @@ function main(filter_url, imp_filter_url) {
                                         let amazon_link_quoted_hide_flag = false;
                                         for (let quoted_index = 0; quoted_index < cslt_tweet_info_obj.quoted_obj.quoted_urls.length; quoted_index++) {
                                             if (amazon_link_regexp.test(new URL(cslt_tweet_info_obj.quoted_obj.quoted_urls[quoted_index].expanded_url).host)) {
-                                                //console.log("AmazonLinkQuoted=>"+cslt_tweet_info_obj.text)
+                                                if (HIDE_REASON_OUTPUT) console.log("AmazonLinkQuoted=>"+cslt_tweet_info_obj.text);
                                                 amazon_link_quoted_hide_flag = true;
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                 if (!is_new_client) cslt_target_tweet_elem.textContent = "";
@@ -1209,7 +1212,7 @@ function main(filter_url, imp_filter_url) {
                                         let amazon_link_reply_hide_flag = false;
                                         for (let attached_urls_index = 0; attached_urls_index < cslt_tweet_info_obj.attached_urls.length; attached_urls_index++) {
                                             if (amazon_link_regexp.test(new URL(cslt_tweet_info_obj.attached_urls[attached_urls_index].expanded_url).host)) {
-                                                //console.log("AmazonLink=>"+cslt_tweet_info_obj.text)
+                                                if (HIDE_REASON_OUTPUT) console.log("AmazonLink=>"+cslt_tweet_info_obj.text);
                                                 amazon_link_reply_hide_flag = true;
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                 if (!is_new_client) cslt_target_tweet_elem.textContent = "";
@@ -1246,6 +1249,7 @@ function main(filter_url, imp_filter_url) {
                                                 }
                                                 if (hide_blue_tweet_text.length <= Number(cslp_settings.blue_block_value_num)) {
                                                     blue_hide_process_flag = true;
+                                                    if (HIDE_REASON_OUTPUT) console.log("BlueTextLength=>" + cslt_tweet_info_obj.text);
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                     if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 }
@@ -1260,6 +1264,7 @@ function main(filter_url, imp_filter_url) {
                                             }
                                             if (hide_blue_tweet_text.length <= Number(cslp_settings.blue_block_value_num)) {
                                                 blue_hide_process_flag = true;
+                                                if (HIDE_REASON_OUTPUT) console.log("BlueAllUsersTextLength=>" + cslt_tweet_info_obj.text);
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                 if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             }
@@ -1268,6 +1273,7 @@ function main(filter_url, imp_filter_url) {
                                             //Blueマーク付を全て非表示
                                             if (cslt_tweet_info_obj.user_data.is_blue) {
                                                 blue_hide_process_flag = true;
+                                                if (HIDE_REASON_OUTPUT) console.log("BlueUser=>" + cslt_tweet_info_obj.text);
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                 if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             }
@@ -1290,7 +1296,7 @@ function main(filter_url, imp_filter_url) {
                                                     //投稿主除外
                                                     if (tweet_root_user_scrname != cslt_tweet_info_obj.user_data.scr_name) {
                                                         if (reprint_manga_spam_regexp.test(quoted_text_replace_space)) {
-                                                            //console.log("MangaNotRoot=>"+cslt_tweet_info_obj.text)
+                                                            if (HIDE_REASON_OUTPUT) console.log("MangaNotRoot=>"+cslt_tweet_info_obj.text);
                                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                             if (cslt_target_tweet_elem.textContent != "") {
@@ -1302,7 +1308,7 @@ function main(filter_url, imp_filter_url) {
                                                 } else {
                                                     //投稿主除外オフ
                                                     if (reprint_manga_spam_regexp.test(quoted_text_replace_space)) {
-                                                        //console.log("Manga=>"+cslt_tweet_info_obj.text)
+                                                        if (HIDE_REASON_OUTPUT) console.log("Manga=>"+cslt_tweet_info_obj.text);
                                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                         continue;
@@ -1313,7 +1319,7 @@ function main(filter_url, imp_filter_url) {
                                                     //投稿主除外
                                                     if (tweet_root_user_scrname != cslt_tweet_info_obj.user_data.scr_name) {
                                                         if (cslt_tweet_info_obj.quoted_obj.possibly_sensitive == true || cslt_tweet_info_obj.quoted_obj.possibly_sensitive_editable == true && reprint_manga_spam_regexp.test(quoted_text_replace_space)) {
-                                                            //console.log("MangaNotRoot=>"+cslt_tweet_info_obj.text)
+                                                            if (HIDE_REASON_OUTPUT) console.log("MangaNotRoot=>"+cslt_tweet_info_obj.text);
                                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                             continue;
@@ -1322,7 +1328,7 @@ function main(filter_url, imp_filter_url) {
                                                 } else {
                                                     //投稿主除外オフ
                                                     if (cslt_tweet_info_obj.quoted_obj.possibly_sensitive == true || cslt_tweet_info_obj.quoted_obj.possibly_sensitive_editable == true && reprint_manga_spam_regexp.test(quoted_text_replace_space)) {
-                                                        //console.log("Manga=>"+cslt_tweet_info_obj.text)
+                                                        if (HIDE_REASON_OUTPUT) console.log("Manga=>"+cslt_tweet_info_obj.text);
                                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                         continue;
@@ -1338,7 +1344,7 @@ function main(filter_url, imp_filter_url) {
                                                     //投稿主除外
                                                     if (tweet_root_user_scrname != cslt_tweet_info_obj.user_data.scr_name) {
                                                         if(reprint_manga_spam_regexp.test(tweet_text_replace_space)){
-                                                            //console.log("MangaNotRootText=>"+cslt_tweet_info_obj.text)
+                                                            if (HIDE_REASON_OUTPUT) console.log("MangaNotRootText=>"+cslt_tweet_info_obj.text);
                                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                             continue;
@@ -1346,7 +1352,7 @@ function main(filter_url, imp_filter_url) {
                                                     }
                                                 }else{
                                                     if(reprint_manga_spam_regexp.test(tweet_text_replace_space)){
-                                                        //console.log("MangaNotRootText=>"+cslt_tweet_info_obj.text)
+                                                        if (HIDE_REASON_OUTPUT) console.log("MangaNotRootText=>"+cslt_tweet_info_obj.text);
                                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                         continue;
@@ -1377,7 +1383,7 @@ function main(filter_url, imp_filter_url) {
                                             }*/
                                             //ツイートのlangがzhの場合
                                             if (cslt_tweet_info_obj.tweet_lang == "zh") {
-                                                //console.log("AffiliateStrictLangZh=>"+cslt_tweet_info_obj.text)
+                                                if (HIDE_REASON_OUTPUT) console.log("AffiliateStrictLangZh=>"+cslt_tweet_info_obj.text);
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                 if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
@@ -1386,14 +1392,14 @@ function main(filter_url, imp_filter_url) {
                                             if(cslt_tweet_info_obj?.text){
                                                 const affiliate_check_text = cslt_tweet_info_obj.text.replace(/@\w+\s*/g, "");
                                                 if (affiliate_text_regexp.test(affiliate_check_text) || affiliate_user_text_regexp.test(affiliate_check_text)) {
-                                                    //console.log("AffiliateStrictText=>"+cslt_tweet_info_obj.text)
+                                                    if (HIDE_REASON_OUTPUT) console.log("AffiliateStrictText=>"+cslt_tweet_info_obj.text);
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                     if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
                                                 }
                                                 //返信本文URLバイパスチェック
                                                 if(affiliate_url_regexp.test(affiliate_check_text)){
-                                                    //console.log("AffiliateStrictTextURLBypass=>"+cslt_tweet_info_obj.text)
+                                                    if (HIDE_REASON_OUTPUT) console.log("AffiliateStrictTextURLBypass=>"+cslt_tweet_info_obj.text);
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                     if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
@@ -1402,7 +1408,7 @@ function main(filter_url, imp_filter_url) {
                                             //返信本文ユーザープロフィール文チェック
                                             const user_desc = cslt_tweet_info_obj.user_data.description;
                                             if (typeof user_desc === "string" && (affiliate_text_regexp.test(user_desc) || affiliate_user_text_regexp.test(user_desc))) {
-                                                //console.log("AffiliateStrictUserDescriptionText=>"+cslt_tweet_info_obj.text)
+                                                if (HIDE_REASON_OUTPUT) console.log("AffiliateStrictUserDescriptionText=>"+cslt_tweet_info_obj.text);
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                 if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
@@ -1412,28 +1418,28 @@ function main(filter_url, imp_filter_url) {
                                                 let affiliate_check_quoted_text = cslt_tweet_info_obj.quoted_obj.text.replace(/@\w+\s*/g, "");
                                                 //引用のプロフィール文が空白の場合
                                                 if(cslt_tweet_info_obj.quoted_obj.user_data.description === ""){
-                                                    //console.log("AffiliateStrictQuotedProfileDescriptionBlank=>"+cslt_tweet_info_obj.text)
+                                                    if (HIDE_REASON_OUTPUT) console.log("AffiliateStrictQuotedProfileDescriptionBlank=>"+cslt_tweet_info_obj.text);
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                     if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
                                                 }
                                                 //引用の1か月以内に作成されたアカウントの場合
                                                 if(is_date_with_month(cslt_tweet_info_obj.quoted_obj.user_data.account_create_date, 1)){
-                                                    //console.log("AffiliateStrictQuotedRecentCreateUser=>"+cslt_tweet_info_obj.text)
+                                                    if (HIDE_REASON_OUTPUT) console.log("AffiliateStrictQuotedRecentCreateUser=>"+cslt_tweet_info_obj.text);
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                     if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
                                                 }
                                                 //引用のlangがzhの場合
                                                 if (cslt_tweet_info_obj.quoted_obj.tweet_lang == "zh") {
-                                                    //console.log("AffiliateStrictQuotedLangZh=>"+cslt_tweet_info_obj.text)
+                                                    if (HIDE_REASON_OUTPUT) console.log("AffiliateStrictQuotedLangZh=>"+cslt_tweet_info_obj.text);
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                     if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
                                                 }
                                                 //引用返信文
                                                 if (affiliate_text_regexp.test(affiliate_check_quoted_text) || affiliate_user_text_regexp.test(affiliate_check_quoted_text)) {
-                                                    //console.log("AffiliateStrictQuotedText=>"+cslt_tweet_info_obj.text)
+                                                    if (HIDE_REASON_OUTPUT) console.log("AffiliateStrictQuotedText=>"+cslt_tweet_info_obj.text);
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                     if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
@@ -1441,7 +1447,7 @@ function main(filter_url, imp_filter_url) {
                                                 //引用返信ユーザー
                                                 const quoted_desc = cslt_tweet_info_obj.quoted_obj.user_data.description;
                                                 if (typeof quoted_desc === "string" && (affiliate_text_regexp.test(quoted_desc) || affiliate_user_text_regexp.test(quoted_desc))) {
-                                                    //console.log("AffiliateStrictUserDescriptionText=>"+cslt_tweet_info_obj.text)
+                                                    if (HIDE_REASON_OUTPUT) console.log("AffiliateStrictUserDescriptionText=>"+cslt_tweet_info_obj.text);
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                     if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                     continue;
@@ -1454,7 +1460,7 @@ function main(filter_url, imp_filter_url) {
                                                     if(cslt_tweet_info_obj.tweet_video_info[video_index]?.video_source_user_info != undefined){
                                                         const video_desc = cslt_tweet_info_obj.tweet_video_info[video_index].video_source_user_info.user_data.description;
                                                         if (typeof video_desc === "string" && (affiliate_user_text_regexp.test(video_desc) || affiliate_text_regexp.test(video_desc) || video_desc === "")) {
-                                                            //console.log("AffiliateStrictVideoQuotedUserDescriptionText=>"+cslt_tweet_info_obj.text)
+                                                            if (HIDE_REASON_OUTPUT) console.log("AffiliateStrictVideoQuotedUserDescriptionText=>"+cslt_tweet_info_obj.text);
                                                             quoted_video_user_hide_flag = true;
                                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
@@ -1472,7 +1478,7 @@ function main(filter_url, imp_filter_url) {
                                             let affiliate_quoted_hide_flag = false;
                                             for (let quoted_index = 0; quoted_index < cslt_tweet_info_obj.quoted_obj.quoted_urls.length; quoted_index++) {
                                                 if (affiliate_url_regexp.test(cslt_tweet_info_obj.quoted_obj.quoted_urls[quoted_index].expanded_url)) {
-                                                    //console.log("Affiliate=>"+cslt_tweet_info_obj.text)
+                                                    if (HIDE_REASON_OUTPUT) console.log("Affiliate=>"+cslt_tweet_info_obj.text);
                                                     affiliate_quoted_hide_flag = true;
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                     if (!is_new_client) cslt_target_tweet_elem.textContent = "";
@@ -1486,7 +1492,7 @@ function main(filter_url, imp_filter_url) {
                                         //引用ユーザーロケーションチェック
                                         if (cslt_tweet_info_obj.quoted_obj != null) {
                                             if(affiliate_text_regexp.test(cslt_tweet_info_obj.quoted_obj.user_data.location)){
-                                                //console.log("QuotedAffiliateStrictUserLocation=>"+cslt_tweet_info_obj.text)
+                                                if (HIDE_REASON_OUTPUT) console.log("QuotedAffiliateStrictUserLocation=>"+cslt_tweet_info_obj.text);
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                 if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
@@ -1494,7 +1500,7 @@ function main(filter_url, imp_filter_url) {
                                         }
                                         //ツイート本文ユーザーロケーションチェック
                                         if(affiliate_text_regexp.test(cslt_tweet_info_obj.user_data.location)){
-                                            //console.log("AffiliateStrictUserLocation=>"+cslt_tweet_info_obj.text)
+                                            if (HIDE_REASON_OUTPUT) console.log("AffiliateStrictUserLocation=>"+cslt_tweet_info_obj.text);
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
@@ -1504,7 +1510,7 @@ function main(filter_url, imp_filter_url) {
                                             let affiliate_reply_hide_flag = false;
                                             for (let attached_urls_index = 0; attached_urls_index < cslt_tweet_info_obj.attached_urls.length; attached_urls_index++) {
                                                 if (affiliate_url_regexp.test(cslt_tweet_info_obj.attached_urls[attached_urls_index].expanded_url)) {
-                                                    //console.log("Affiliate=>"+cslt_tweet_info_obj.text)
+                                                    if (HIDE_REASON_OUTPUT) console.log("Affiliate=>"+cslt_tweet_info_obj.text);
                                                     affiliate_reply_hide_flag = true;
                                                     cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                     if (!is_new_client) cslt_target_tweet_elem.textContent = "";
@@ -1524,7 +1530,7 @@ function main(filter_url, imp_filter_url) {
                                         for (let video_index = 0; video_index < cslt_tweet_info_obj.tweet_video_info.length; video_index++) {
                                             //アニメーションGIF
                                             if(cslp_settings.animated_gif_block && cslt_tweet_info_obj.tweet_video_info[video_index].type == 'animated_gif'){
-                                                //console.log("AnimatedGIF=>"+cslt_tweet_info_obj.text)
+                                                if (HIDE_REASON_OUTPUT) console.log("AnimatedGIF=>"+cslt_tweet_info_obj.text);
                                                 short_video_gif_hide_flag = true;
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                 if (!is_new_client) cslt_target_tweet_elem.textContent = "";
@@ -1534,7 +1540,7 @@ function main(filter_url, imp_filter_url) {
                                             if(cslp_settings.short_video_block && cslp_settings.short_video_block_disable_tl == false || cslp_settings.short_video_block && cslp_settings.short_video_block_disable_tl && is_timeline_follow() == false && is_user_page() == false && is_bookmark_page() == false){
                                                 if(cslt_tweet_info_obj.tweet_video_info[video_index].type == 'video'){
                                                     if (cslt_tweet_info_obj.tweet_video_info[video_index].duration_ms <= Number(cslp_settings.short_video_block_ms)) {
-                                                        //console.log("ShortVideo=>"+cslt_tweet_info_obj.text)
+                                                        if (HIDE_REASON_OUTPUT) console.log("ShortVideo=>"+cslt_tweet_info_obj.text);
                                                         short_video_gif_hide_flag = true;
                                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
@@ -1551,7 +1557,7 @@ function main(filter_url, imp_filter_url) {
                                 //プロフ見てね系スパム対策
                                 if (cslp_settings.look_profile_spam_block == true) {
                                     if (look_profile_spam_regexp.test(cslt_tweet_info_obj.text)) {
-                                        //console.log("LookProfile=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("LookProfile=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -1566,7 +1572,7 @@ function main(filter_url, imp_filter_url) {
                                     }
 
                                     if (emoji_text_regexp.test(hide_emoji_tweet_text) || cslt_tweet_info_obj.quoted_obj != null && emoji_text_regexp.test(hide_emoji_tweet_quoted_text)) {
-                                        //console.log("EmojiText=>"+cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("EmojiText=>"+cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -1582,7 +1588,7 @@ function main(filter_url, imp_filter_url) {
                                     //アラビア文字等ユーザー対象有効時
                                     if (cslp_settings.arabic_user_reply_block == true) {
                                         if (arabic_regexp.test(delete_emoji_user_name)) {
-                                            //console.log("ArabicUser=>" + cslt_tweet_info_obj.text)
+                                            if (HIDE_REASON_OUTPUT) console.log("ArabicUser=>" + cslt_tweet_info_obj.text);
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
@@ -1591,7 +1597,7 @@ function main(filter_url, imp_filter_url) {
                                     //ユーザーアカウントプロフィールテキストチェック
                                     if (cslp_settings.arabic_user_profile_text_block && delete_emoji_user_profile != null) {
                                         if (arabic_regexp.test(delete_emoji_user_profile)) {
-                                            //console.log("ArabicUserDescription=>" + cslt_tweet_info_obj.text)
+                                            if (HIDE_REASON_OUTPUT) console.log("ArabicUserDescription=>" + cslt_tweet_info_obj.text);
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
@@ -1599,7 +1605,7 @@ function main(filter_url, imp_filter_url) {
                                     }
                                     //テキストチェック
                                     if (arabic_regexp.test(delete_emoji_text)) {
-                                        //console.log("ArabicUserText=>" + cslt_tweet_info_obj.text)
+                                        if (HIDE_REASON_OUTPUT) console.log("ArabicUserText=>" + cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                         continue;
@@ -1612,7 +1618,7 @@ function main(filter_url, imp_filter_url) {
                                         //引用内ユーザー名チェック
                                         if (cslp_settings.arabic_user_reply_block == true) {
                                             if (arabic_regexp.test(delete_emoji_quoted_user_name)) {
-                                                //console.log("ArabicUserQuotedName=>" + cslt_tweet_info_obj.text)
+                                                if (HIDE_REASON_OUTPUT) console.log("ArabicUserQuotedName=>" + cslt_tweet_info_obj.text);
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                 if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 continue;
@@ -1620,14 +1626,14 @@ function main(filter_url, imp_filter_url) {
                                         }
                                         //引用内のユーザー説明文チェック
                                         if (delete_emoji_quoted_user_profile != null && arabic_regexp.test(delete_emoji_quoted_user_profile)) {
-                                            //console.log("ArabicUserQuotedDescription=>" + cslt_tweet_info_obj.text)
+                                            if (HIDE_REASON_OUTPUT) console.log("ArabicUserQuotedDescription=>" + cslt_tweet_info_obj.text);
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
                                         }
                                         //引用内テキストチェック
                                         if (arabic_regexp.test(delete_emoji_quoted_text)) {
-                                            //console.log("ArabicUserQuotedText=>" + cslt_tweet_info_obj.quoted_obj.text)
+                                            if (HIDE_REASON_OUTPUT) console.log("ArabicUserQuotedText=>" + cslt_tweet_info_obj.quoted_obj.text);
                                             cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                             if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                             continue;
@@ -1645,6 +1651,7 @@ function main(filter_url, imp_filter_url) {
                                 if (block_mute_user_ids_regex != null) {
                                     //console.log(block_mute_user_ids_regex)
                                     if (block_mute_user_ids_regex.test(cslt_tweet_info_obj.user_data.user_id)) {
+                                        if (HIDE_REASON_OUTPUT) console.log("BlockMuteComplete=>" + cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_temp_hide_flag", "complete");
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
@@ -1655,6 +1662,7 @@ function main(filter_url, imp_filter_url) {
                                 if (report_tweet_status_ids_regex != null) {
                                     //console.log(report_tweet_status_ids_regex)
                                     if (report_tweet_status_ids_regex.test(cslt_tweet_info_obj.tweet_id)) {
+                                        if (HIDE_REASON_OUTPUT) console.log("ReportComplete=>" + cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_temp_hide_flag", "complete");
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
@@ -1698,6 +1706,7 @@ function main(filter_url, imp_filter_url) {
                                     if (cslp_settings.hit_del == true && !cslt_tweet_info_obj.is_root_tweet) {
                                         //ヒットツイート非表示有効&元ツイートでない場合非表示
                                         night_spam_processed_flag = true;
+                                        if (HIDE_REASON_OUTPUT) console.log("NightSpamTwitterCard=>" + cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                     } else {
@@ -1739,6 +1748,7 @@ function main(filter_url, imp_filter_url) {
                                     if (cslp_settings.hit_del == true && !cslt_tweet_info_obj.is_root_tweet) {
                                         //ヒットツイート非表示有効&元ツイートでない場合非表示
                                         night_spam_processed_flag = true;
+                                        if (HIDE_REASON_OUTPUT) console.log("NightSpamTwitterCardVideo=>" + cslt_tweet_info_obj.text);
                                         cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                         if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                     } else {
@@ -1774,10 +1784,10 @@ function main(filter_url, imp_filter_url) {
                                     const tco_url = cslt_tweet_info_obj.attached_urls[text_urls_index].url;
                                     if (night_spam_text_urls[text_urls_index] == tco_url) {
                                         if (block_regexp.test(expanded_url)) {
-                                            //console.log("NightSpamText=>"+cslt_tweet_info_obj.text)
                                             if (cslp_settings.hit_del == true && !cslt_tweet_info_obj.is_root_tweet) {
                                                 //ヒットツイート非表示有効&元ツイートでない場合非表示
                                                 night_spam_processed_flag = true;
+                                                if (HIDE_REASON_OUTPUT) console.log("NightSpamText=>" + cslt_tweet_info_obj.text);
                                                 cslt_target_tweet_elem.setAttribute("cslt_hide_flag", "true");
                                                 if (!is_new_client) cslt_target_tweet_elem.textContent = "";
                                                 break;
