@@ -940,9 +940,30 @@
     }
   }
 
+  //CSLTが投稿の中に差し込む要素
+  const INSERTED_ELEMENT_SELECTOR =
+    "[cslt_report_btn], .cslt_report_icon_notification_wrap, .cslt_report_icon_tweetmore_wrap, .cslt_tweetdata_copy, .cslt_copy_filter, .cslt_spam_link_found";
+
+  //Xはliを別の投稿に使い回すので、keyが変わったliは前の投稿の印と差し込んだ要素を消す
+  function resetRecycledRows() {
+    const rows = document.querySelectorAll("main div ul li[cslt_entry_key]");
+    for (const row of rows) {
+      if (row.getAttribute("cslt_entry_key") === getEntryKey(row)) continue;
+
+      row.querySelectorAll(INSERTED_ELEMENT_SELECTOR).forEach((element) => element.remove());
+      for (const element of [row, ...row.querySelectorAll("*")]) {
+        for (const name of element.getAttributeNames()) {
+          if (name.startsWith("cslt_")) element.removeAttribute(name);
+        }
+      }
+    }
+  }
+
   //表示されているツイートの情報をDOM属性に埋め込む
   function processArticles() {
     if (!_env) return;
+
+    resetRecycledRows();
 
     //プロモツイートのIDを集める
     collectPromotedIds();
@@ -956,6 +977,7 @@
 
       const key = getEntryKey(tweet);
       if (!key) continue;
+      tweet.setAttribute("cslt_entry_key", key);
 
       //ツイートの場合
       const tweetId = getTweetId(tweet);
