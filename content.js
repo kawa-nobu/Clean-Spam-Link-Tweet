@@ -516,6 +516,11 @@ function main(filter_url, imp_filter_url) {
                         li[cslt_temp_hide_flag="complete"] > * {
                             display: none;
                         }
+                        /* 高さ0だとXが測れず、隠す前の高さの空白が残るので1pxにする */
+                        li[cslt_hide_flag="true"],
+                        li[cslt_temp_hide_flag="complete"] {
+                            min-height: 1px;
+                        }
                         /* 中の投稿が全部非表示になっても高さ0にしないようにする */
                         li > div:has(> div[data-href][cslt_tweet_info]) {
                             min-height: 1px;
