@@ -1,6 +1,6 @@
 //const cslt_performance_logging = [];
 //let imp_account = new Array();
-//URLに#cslt_hide_reasonを付けて開くと、非表示にした理由をconsole.logに出す
+//URLに#cslt_output_hide_reasonを付けて開くと、非表示にした理由をconsole.logに出す
 const HIDE_REASON_OUTPUT = location.hash.includes("cslt_output_hide_reason");
 let block_list;
 let block_regexp;
@@ -514,12 +514,13 @@ function main(filter_url, imp_filter_url) {
                             display: none;
                         }
                         /* liごと隠すと追加読み込みに影響するので、liは残して中身だけ隠す(中身を消すとReactがエラーになる) */
-                        li[cslt_hide_flag="true"] > *,
+                        /* 通知欄のliは処理済みフラグとして、cslt_hide_flagが付くため隠さない */
+                        li[cslt_hide_flag="true"]:not([cslt_notifications_page_element]) > *,
                         li[cslt_temp_hide_flag="complete"] > * {
                             display: none;
                         }
                         /* 高さ0だとXが測れず、隠す前の高さの空白が残るので、1pxにする */
-                        li[cslt_hide_flag="true"],
+                        li[cslt_hide_flag="true"]:not([cslt_notifications_page_element]),
                         li[cslt_temp_hide_flag="complete"] {
                             min-height: 1px;
                         }
