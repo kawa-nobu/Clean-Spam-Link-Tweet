@@ -821,12 +821,14 @@
         }
         tweetResults = scopedId ? src.get(scopedId) : null;
       }
-      if (!tweetResults) {
+      //広告のツイートにはTweetResultsが無いので、TweetのIDをbase64にしたIDで直接探す
+      let rec = tweetResults
+        ? get(src, tweetResults.result)
+        : src.get(btoa("Tweet:" + tweetId));
+      if (!tweetResults && !rec) {
         _lookupMissAt.set(tweetId, Date.now());
         return null;
       }
-
-      let rec = get(src, tweetResults.result);
 
       //可視性の制限がかかったツイート(TweetWithVisibilityResults)は中の本体を使う
       if (rec && rec.__typename === "TweetWithVisibilityResults") {
@@ -844,13 +846,18 @@
 
   /* DOMからしか取れない情報を取得 */
 
+  //liのkeyを取り出す(data-key属性があればそれを使って、存在しなければReactのkeyを使う)
+  function getEntryKey(element) {
+    const dataKey = element.getAttribute("data-key");
+    if (dataKey) return dataKey;
+
+    return getFiber(element)?.memoizedProps?.children?.key ?? null;
+  }
+
   //liのkeyからツイートIDを取り出す
   function getTweetId(element) {
-    const fiber = getFiber(element);
-    if (!fiber) return null;
-
-    const key = fiber.memoizedProps?.children?.key;
-    if (typeof key !== "string") return null;
+    const key = getEntryKey(element);
+    if (!key) return null;
 
     const prefix = TWEET_KEY_PREFIXES.find((p) => key.startsWith(p));
     if (!prefix) return null;
@@ -933,9 +940,30 @@
     }
   }
 
+  //CSLTが投稿の中に差し込む要素
+  const INSERTED_ELEMENT_SELECTOR =
+    "[cslt_report_btn], .cslt_report_icon_notification_wrap, .cslt_report_icon_tweetmore_wrap, .cslt_tweetdata_copy, .cslt_copy_filter, .cslt_spam_link_found";
+
+  //Xはliを別の投稿に使い回すので、keyが変わったliは前の投稿の印と差し込んだ要素を消す
+  function resetRecycledRows() {
+    const rows = document.querySelectorAll("main div ul li[cslt_entry_key]");
+    for (const row of rows) {
+      if (row.getAttribute("cslt_entry_key") === getEntryKey(row)) continue;
+
+      row.querySelectorAll(INSERTED_ELEMENT_SELECTOR).forEach((element) => element.remove());
+      for (const element of [row, ...row.querySelectorAll("*")]) {
+        for (const name of element.getAttributeNames()) {
+          if (name.startsWith("cslt_")) element.removeAttribute(name);
+        }
+      }
+    }
+  }
+
   //表示されているツイートの情報をDOM属性に埋め込む
   function processArticles() {
     if (!_env) return;
+
+    resetRecycledRows();
 
     //プロモツイートのIDを集める
     collectPromotedIds();
@@ -947,8 +975,9 @@
     for (let i = 0; i < tweets.length; i++) {
       const tweet = tweets[i];
 
-      const key = getFiber(tweet)?.memoizedProps?.children?.key;
-      if (typeof key !== "string") continue;
+      const key = getEntryKey(tweet);
+      if (!key) continue;
+      tweet.setAttribute("cslt_entry_key", key);
 
       //ツイートの場合
       const tweetId = getTweetId(tweet);
